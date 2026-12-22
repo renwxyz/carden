@@ -80,9 +80,32 @@ export function HeroStackedDeck({
     startY: 0,
     startTime: 0,
   });
+  const lastWheelRef = useRef<number>(0);
 
   const goNext = () => onIndexChange((safeIndex + 1) % totalItems);
   const goPrev = () => onIndexChange((safeIndex - 1 + totalItems) % totalItems);
+
+  const triggerFlip = (dir: 1 | -1 = 1) => {
+    setFlipState({
+      key: currentFlipKey,
+      deg: activeFlipDeg + dir * 180,
+    });
+  };
+
+  // Support 2-finger horizontal trackpad swipe on laptops/desktops
+  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) || Math.abs(e.deltaX) < 24) {
+      return;
+    }
+    const now = performance.now();
+    if (now - lastWheelRef.current < 380) return;
+    lastWheelRef.current = now;
+    if (e.deltaX > 0) {
+      goNext();
+    } else {
+      goPrev();
+    }
+  };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest("a, button[data-inner-action], [data-deck-nav]")) {
@@ -105,7 +128,8 @@ export function HeroStackedDeck({
 
     if (dragRef.current.axis === "undecided") {
       if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
-      if (Math.abs(dy) > Math.abs(dx)) {
+      // Ignore vertical scroll intent and left-to-right swipes (one-way right-to-left only)
+      if (Math.abs(dy) > Math.abs(dx) || dx > 0) {
         dragRef.current.axis = "vertical";
         dragRef.current.active = false;
         setDragging(false);
@@ -120,7 +144,7 @@ export function HeroStackedDeck({
       }
     }
 
-    setDragX(dx);
+    setDragX(Math.min(0, dx));
   };
 
   const finishGesture = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -150,12 +174,9 @@ export function HeroStackedDeck({
     }
 
     const isSwipeLeft = dx < -48 || (vx < -0.35 && dx < -20);
-    const isSwipeRight = dx > 48 || (vx > 0.35 && dx > 20);
 
     if (isSwipeLeft) {
       goNext();
-    } else if (isSwipeRight) {
-      goPrev();
     }
   };
 
@@ -186,8 +207,11 @@ export function HeroStackedDeck({
   }`;
 
   return (
-    <div className="flex flex-col items-center w-full select-none gap-4 font-jakarta">
-      {/* Plain Editorial 1-Line Theme & Tier Caption (Zero Nested Pills) */}
+    <div
+      className="flex flex-col items-center w-full select-none gap-4 font-jakarta"
+      onWheel={handleWheel}
+    >
+      {/* Plain Editorial 1-Line Theme & Tier Caption + Desktop Quick Flip */}
       <div className="flex items-center justify-center gap-2 text-xs">
         <span
           className="w-2.5 h-2.5 rounded-full border border-black/20 shrink-0"
@@ -207,16 +231,55 @@ export function HeroStackedDeck({
             Gratis
           </span>
         )}
+        <span className="hidden sm:inline opacity-35">·</span>
+        <button
+          type="button"
+          data-deck-nav="true"
+          onClick={() => triggerFlip(1)}
+          className="hidden sm:inline-flex items-center gap-1 font-mono-jb text-[11px] uppercase tracking-[0.06em] opacity-75 hover:opacity-100 underline decoration-current/30 underline-offset-4 transition cursor-pointer"
+        >
+          Balik ↻
+        </button>
       </div>
 
-      {/* Looped Stacked 3D Card Stage */}
+      {/* Looped Stacked 3D Card Stage with Desktop Flanking Side Arrows */}
       <div
         className={`relative w-full ${stageHeightClass} flex items-center justify-center overflow-visible`}
         style={{ touchAction: "pan-y" }}
       >
+        {/* Desktop Flanking Left Arrow (effortless mouse navigation) */}
+        <button
+          type="button"
+          data-deck-nav="true"
+          onClick={goPrev}
+          aria-label="Tema sebelumnya"
+          className={`hidden sm:flex absolute left-0 lg:left-2 z-40 w-10 h-10 rounded-full border items-center justify-center text-sm transition cursor-pointer ${
+            isDarkStage
+              ? "border-white/20 bg-white/5 text-white hover:bg-white/15"
+              : "border-black/15 bg-white/75 text-neutral-900 hover:bg-white"
+          }`}
+        >
+          ←
+        </button>
+
+        {/* Desktop Flanking Right Arrow */}
+        <button
+          type="button"
+          data-deck-nav="true"
+          onClick={goNext}
+          aria-label="Tema berikutnya"
+          className={`hidden sm:flex absolute right-0 lg:right-2 z-40 w-10 h-10 rounded-full border items-center justify-center text-sm transition cursor-pointer ${
+            isDarkStage
+              ? "border-white/20 bg-white/5 text-white hover:bg-white/15"
+              : "border-black/15 bg-white/75 text-neutral-900 hover:bg-white"
+          }`}
+        >
+          →
+        </button>
+
         <div
           className={`relative ${cardSizeClass}`}
-          style={{ transform: "translateX(-12px)" }}
+          style={{ transform: "translateX(-14px)" }}
         >
           {HERO_THEME_DECK.map((item, idx) => {
             const depth = (idx - safeIndex + totalItems) % totalItems;
@@ -296,13 +359,16 @@ export function HeroStackedDeck({
                 onPointerCancel={isFront ? finishGesture : undefined}
                 onClick={isPeeking ? () => onIndexChange(idx) : undefined}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
+                  if (e.key === "ArrowRight") {
+                    e.preventDefault();
+                    goNext();
+                  } else if (e.key === "ArrowLeft") {
+                    e.preventDefault();
+                    goPrev();
+                  } else if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
                     if (isFront) {
-                      setFlipState({
-                        key: currentFlipKey,
-                        deg: activeFlipDeg + 180,
-                      });
+                      triggerFlip(1);
                     } else if (isPeeking) {
                       onIndexChange(idx);
                     }
@@ -373,6 +439,7 @@ export function HeroStackedDeck({
                           socials={socials}
                           linkedCard={linkedSummary}
                           theme={theme}
+                          disableExternalLinks
                           callbacks={{
                             onSwitchCard: onSwitchCardType,
                           }}
@@ -384,6 +451,7 @@ export function HeroStackedDeck({
                           data={businessData}
                           linkedCard={linkedSummary}
                           theme={theme}
+                          disableExternalLinks
                           callbacks={{
                             onSwitchCard: onSwitchCardType,
                           }}
@@ -398,7 +466,7 @@ export function HeroStackedDeck({
         </div>
       </div>
 
-      {/* Minimal Swatch Dot Controls & 36x36 Hairline Arrows */}
+      {/* Minimal Swatch Dot Controls (Mobile arrows + 6 theme dots) */}
       <div className="flex flex-col items-center gap-2">
         <div className="flex items-center justify-center gap-2.5">
           <button
@@ -406,7 +474,7 @@ export function HeroStackedDeck({
             data-deck-nav="true"
             onClick={goPrev}
             aria-label="Tema sebelumnya"
-            className={`w-9 h-9 rounded-full border flex items-center justify-center text-xs transition cursor-pointer ${
+            className={`sm:hidden w-9 h-9 rounded-full border flex items-center justify-center text-xs transition cursor-pointer ${
               isDarkStage
                 ? "border-white/20 text-white hover:bg-white/10"
                 : "border-black/15 text-neutral-800 hover:bg-black/5"
@@ -415,7 +483,7 @@ export function HeroStackedDeck({
             ←
           </button>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2">
             {HERO_THEME_DECK.map((item, idx) => {
               const p = FALLBACK_THEME_PRESETS[item.slug];
               const active = idx === safeIndex;
@@ -429,8 +497,8 @@ export function HeroStackedDeck({
                   title={`${p.name} · ${item.tier === "premium" ? "Premium" : "Gratis"}`}
                   className={`rounded-full transition-all cursor-pointer border ${
                     active
-                      ? "w-6 h-2.5 border-black/30"
-                      : "w-2.5 h-2.5 border-black/20 opacity-70 hover:opacity-100"
+                      ? "w-7 h-3 border-black/30"
+                      : "w-3 h-3 border-black/20 opacity-70 hover:opacity-100 hover:scale-110"
                   }`}
                   style={{
                     backgroundColor: p.tokens.swatch,
@@ -450,7 +518,7 @@ export function HeroStackedDeck({
             data-deck-nav="true"
             onClick={goNext}
             aria-label="Tema berikutnya"
-            className={`w-9 h-9 rounded-full border flex items-center justify-center text-xs transition cursor-pointer ${
+            className={`sm:hidden w-9 h-9 rounded-full border flex items-center justify-center text-xs transition cursor-pointer ${
               isDarkStage
                 ? "border-white/20 text-white hover:bg-white/10"
                 : "border-black/15 text-neutral-800 hover:bg-black/5"
@@ -461,7 +529,13 @@ export function HeroStackedDeck({
         </div>
 
         <p className="text-[12px] opacity-60 text-center">
-          Geser untuk lihat tema · Ketuk kartu untuk membalik ↻
+          <span className="sm:hidden">
+            Geser untuk lihat tema · Ketuk kartu untuk membalik ↻
+          </span>
+          <span className="hidden sm:inline">
+            Klik panah / kartu di belakang untuk ganti tema · Klik kartu untuk
+            membalik ↻
+          </span>
         </p>
       </div>
     </div>

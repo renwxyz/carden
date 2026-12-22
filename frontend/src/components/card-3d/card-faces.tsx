@@ -624,6 +624,7 @@ export function PersonalBackFace({
   theme,
   callbacks,
   editor,
+  disableExternalLinks = false,
 }: {
   data: PersonalCardData;
   links: CardLink[];
@@ -632,6 +633,7 @@ export function PersonalBackFace({
   theme: ResolvedTheme;
   callbacks?: CardFaceCallbacks;
   editor?: CardEditorHooks;
+  disableExternalLinks?: boolean;
 }) {
   const t = theme.tokens;
   const visibleLinks = links.slice(0, 3);
@@ -726,6 +728,51 @@ export function PersonalBackFace({
                     <EditPencilIcon className="w-3 h-3" />
                   </span>
                 </button>
+              );
+            }
+
+            if (disableExternalLinks) {
+              return (
+                <div
+                  key={link.id || link.title}
+                  className={`${
+                    isPrimary ? "min-h-[48px]" : "min-h-[44px]"
+                  } px-3.5 flex items-center justify-between gap-2.5`}
+                  style={
+                    isPrimary
+                      ? {
+                          backgroundColor: t.cta_bg,
+                          color: t.cta_ink,
+                          borderRadius: innerRad,
+                        }
+                      : {
+                          backgroundColor: t.card_bg,
+                          color: t.ink,
+                          border: `1px solid ${t.border}`,
+                          borderRadius: innerRad,
+                        }
+                  }
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <span style={isPrimary ? undefined : { color: t.accent }}>
+                      <LinkKindIcon iconSet={theme.iconSet} kind={link.kind} />
+                    </span>
+                    <span
+                      className={`${
+                        isPrimary ? "t-body-md" : "t-body-sb"
+                      } truncate`}
+                    >
+                      {link.title}
+                    </span>
+                  </span>
+                  <span
+                    className="t-body shrink-0"
+                    style={isPrimary ? undefined : { color: t.muted }}
+                    aria-hidden="true"
+                  >
+                    ↗
+                  </span>
+                </div>
               );
             }
 
@@ -856,6 +903,27 @@ export function PersonalBackFace({
                       <EditPencilIcon className="w-2 h-2" />
                     </span>
                   </button>
+                );
+              }
+
+              if (disableExternalLinks) {
+                return (
+                  <span
+                    key={soc.id || soc.platform}
+                    aria-label={soc.platform}
+                    className="w-[40px] h-[40px] shrink-0 flex items-center justify-center"
+                    style={{
+                      border: `1px solid ${t.border}`,
+                      borderRadius: theme.isPastel ? "9999px" : innerRad,
+                      color: t.ink,
+                      backgroundColor: theme.isPastel ? t.chip_bg : t.card_bg,
+                    }}
+                  >
+                    <SocialPlatformIcon
+                      platform={soc.platform}
+                      themeSlug={theme.slug}
+                    />
+                  </span>
                 );
               }
 
@@ -1168,6 +1236,7 @@ export function BusinessBackFace({
   theme,
   callbacks,
   editor,
+  disableExternalLinks = false,
 }: {
   slug: string;
   canonicalUrl: string;
@@ -1176,6 +1245,7 @@ export function BusinessBackFace({
   theme: ResolvedTheme;
   callbacks?: CardFaceCallbacks;
   editor?: CardEditorHooks;
+  disableExternalLinks?: boolean;
 }) {
   const t = theme.tokens;
   const channels = (data.direct_channels || []).slice(0, 3);
@@ -1291,6 +1361,40 @@ export function BusinessBackFace({
                     <EditPencilIcon className="w-3 h-3" />
                   </span>
                 </button>
+              );
+            }
+
+            if (disableExternalLinks) {
+              return (
+                <div
+                  key={`${ch.kind}-${idx}`}
+                  className="min-h-[44px] flex items-center justify-between gap-2.5"
+                  style={
+                    idx > 0 ? { borderTop: `1px solid ${t.border}` } : undefined
+                  }
+                >
+                  <span className="min-w-0 flex items-center gap-2.5">
+                    <span style={{ color: t.accent }}>
+                      <ChannelKindIcon iconSet={theme.iconSet} kind={ch.kind} />
+                    </span>
+                    <span
+                      className={`t-mono ${theme.fontMetaClass} uppercase w-[34px] shrink-0`}
+                      style={{ color: t.muted }}
+                    >
+                      {ch.label}
+                    </span>
+                    <span className="t-body-sb truncate" style={{ color: t.ink }}>
+                      {ch.value}
+                    </span>
+                  </span>
+                  <span
+                    className="t-body shrink-0"
+                    style={{ color: t.muted }}
+                    aria-hidden="true"
+                  >
+                    ↗
+                  </span>
+                </div>
               );
             }
 

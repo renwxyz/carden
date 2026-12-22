@@ -82,7 +82,8 @@ export function StackedCardDeck({
 
     if (dragRef.current.axis === "undecided") {
       if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
-      if (Math.abs(dy) > Math.abs(dx)) {
+      // Ignore vertical scroll intent and left-to-right swipes (one-way right-to-left only)
+      if (Math.abs(dy) > Math.abs(dx) || dx > 0) {
         dragRef.current.axis = "vertical";
         dragRef.current.active = false;
         setDragging(false);
@@ -97,8 +98,9 @@ export function StackedCardDeck({
       }
     }
 
-    // Gentle elastic resistance only when there is a single card in the deck
-    const effectiveX = canLoop ? dx : dx * 0.25;
+    // Clamp to leftward movement only (gentle resistance when only 1 card exists)
+    const leftward = Math.min(0, dx);
+    const effectiveX = canLoop ? leftward : leftward * 0.25;
     setDragX(effectiveX);
   };
 
@@ -129,15 +131,10 @@ export function StackedCardDeck({
     if (!canLoop) return;
 
     const isSwipeLeft = dx < -48 || (vx < -0.35 && dx < -20);
-    const isSwipeRight = dx > 48 || (vx > 0.35 && dx > 20);
 
-    // Both swipe left and swipe right cycle the deck smoothly in a loop:
-    // - Swipe left: sends front card to the back of the stack -> reveals next card
-    // - Swipe right: pulls the back card forward -> sends previous front into stack
+    // One-way right-to-left swipe: sends front card to the back of the stack
     if (isSwipeLeft) {
       goNext();
-    } else if (isSwipeRight) {
-      goPrev();
     }
   };
 
