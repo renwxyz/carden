@@ -24,7 +24,19 @@ export default function RegisterPage() {
     setSubmitting(true);
     try {
       await register(fullName.trim(), email.trim(), password);
-      router.replace("/dashboard");
+      const params =
+        typeof window !== "undefined"
+          ? new URLSearchParams(window.location.search)
+          : null;
+      const slug = params?.get("slug");
+      const plan = params?.get("plan");
+      if (plan) {
+        router.replace(`/dashboard/billing?plan=${encodeURIComponent(plan)}`);
+      } else if (slug) {
+        router.replace(`/dashboard?slug=${encodeURIComponent(slug)}`);
+      } else {
+        router.replace("/dashboard");
+      }
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message);
@@ -44,7 +56,7 @@ export default function RegisterPage() {
           Buat Akun Cardén
         </h1>
         <p className="text-xs text-zinc-600 mt-1">
-          Mulai gratis dengan 1 Personal Card &amp; 2 Business Cards 3D.
+          Mulai gratis dengan 1 Personal Card &amp; 2 Business Cards.
         </p>
       </div>
 

@@ -100,6 +100,22 @@ export default function DashboardPage() {
         if (firstDefaultPreset) {
           setNewPresetId((prev) => prev || firstDefaultPreset.id);
         }
+
+        // Honor claimed slug handed off from Hero -> Register -> Dashboard
+        if (typeof window !== "undefined") {
+          const params = new URLSearchParams(window.location.search);
+          const claimed = params
+            .get("slug")
+            ?.trim()
+            .toLowerCase()
+            .replace(/[^a-z0-9-]/g, "");
+          if (claimed && claimed.length >= 3) {
+            setNewType("personal");
+            setNewSlug(claimed);
+            setShowCreate(true);
+            window.history.replaceState({}, "", "/dashboard");
+          }
+        }
       } catch (err) {
         if (!cancelled) {
           setError(

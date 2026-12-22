@@ -186,41 +186,25 @@ export function HeroStackedDeck({
   }`;
 
   return (
-    <div className="flex flex-col items-center w-full select-none gap-3.5">
-      {/* Dynamic Free / Premium Tier & Active Theme Pill */}
-      <div
-        className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full border backdrop-blur-md transition-colors ${
-          isDarkStage
-            ? "bg-white/10 border-white/15 text-white"
-            : "bg-white/85 border-black/10 text-zinc-900 shadow-xs"
-        }`}
-      >
+    <div className="flex flex-col items-center w-full select-none gap-4">
+      {/* Plain Editorial 1-Line Theme & Tier Caption (Zero Nested Pills) */}
+      <div className="flex items-center justify-center gap-2 text-xs">
         <span
           className="w-2.5 h-2.5 rounded-full border border-black/20 shrink-0"
           style={{ backgroundColor: activeTheme.tokens.swatch }}
         />
-        <span className="text-xs font-semibold">{activeTheme.name}</span>
+        <span className="font-medium tracking-tight">{activeTheme.name}</span>
         <span className="opacity-35">·</span>
         {activeItem.tier === "premium" ? (
           <a
             href="#pricing"
-            className={`t-mono font-mono-jb uppercase px-2 py-0.5 rounded-full font-semibold transition ${
-              isDarkStage
-                ? "bg-pink-500/25 text-pink-200 border border-pink-400/35"
-                : "bg-pink-50 text-pink-700 border border-pink-200 hover:bg-pink-100"
-            }`}
+            className="font-mono-jb text-[11px] uppercase tracking-[0.08em] underline decoration-current/35 underline-offset-4 hover:decoration-current transition"
           >
-            Premium
+            Premium ↗
           </a>
         ) : (
-          <span
-            className={`t-mono font-mono-jb uppercase px-2 py-0.5 rounded-full font-semibold ${
-              isDarkStage
-                ? "bg-emerald-500/20 text-emerald-200 border border-emerald-400/30"
-                : "bg-emerald-50 text-emerald-700 border border-emerald-200"
-            }`}
-          >
-            Free
+          <span className="font-mono-jb text-[11px] uppercase tracking-[0.08em] opacity-70">
+            Gratis
           </span>
         )}
       </div>
@@ -414,7 +398,7 @@ export function HeroStackedDeck({
         </div>
       </div>
 
-      {/* Swatch Dot Controls & Arrows */}
+      {/* Minimal Swatch Dot Controls & 36x36 Hairline Arrows */}
       <div className="flex flex-col items-center gap-2">
         <div className="flex items-center justify-center gap-2.5">
           <button
@@ -422,10 +406,10 @@ export function HeroStackedDeck({
             data-deck-nav="true"
             onClick={goPrev}
             aria-label="Tema sebelumnya"
-            className={`w-8 h-8 rounded-full border flex items-center justify-center text-xs transition cursor-pointer ${
+            className={`w-9 h-9 rounded-full border flex items-center justify-center text-xs transition cursor-pointer ${
               isDarkStage
-                ? "border-white/20 bg-white/10 text-white hover:bg-white/20"
-                : "border-black/15 bg-white/85 text-zinc-800 hover:bg-white"
+                ? "border-white/20 text-white hover:bg-white/10"
+                : "border-black/15 text-neutral-800 hover:bg-black/5"
             }`}
           >
             ←
@@ -442,18 +426,18 @@ export function HeroStackedDeck({
                   data-deck-nav="true"
                   onClick={() => onIndexChange(idx)}
                   aria-label={`Pilih tema ${p.name} (${item.tier})`}
-                  title={`${p.name} · ${item.tier === "premium" ? "Premium" : "Free"}`}
+                  title={`${p.name} · ${item.tier === "premium" ? "Premium" : "Gratis"}`}
                   className={`rounded-full transition-all cursor-pointer border ${
                     active
-                      ? "w-6 h-3 border-black/30 shadow-xs"
-                      : "w-3 h-3 border-black/20 opacity-75 hover:opacity-100"
+                      ? "w-6 h-2.5 border-black/30"
+                      : "w-2.5 h-2.5 border-black/20 opacity-70 hover:opacity-100"
                   }`}
                   style={{
                     backgroundColor: p.tokens.swatch,
                     boxShadow: active
                       ? isDarkStage
                         ? "0 0 0 2px rgba(255,255,255,0.65)"
-                        : "0 0 0 2px rgba(17,24,39,0.55)"
+                        : "0 0 0 2px rgba(17,17,17,0.5)"
                       : undefined,
                   }}
                 />
@@ -466,17 +450,17 @@ export function HeroStackedDeck({
             data-deck-nav="true"
             onClick={goNext}
             aria-label="Tema berikutnya"
-            className={`w-8 h-8 rounded-full border flex items-center justify-center text-xs transition cursor-pointer ${
+            className={`w-9 h-9 rounded-full border flex items-center justify-center text-xs transition cursor-pointer ${
               isDarkStage
-                ? "border-white/20 bg-white/10 text-white hover:bg-white/20"
-                : "border-black/15 bg-white/85 text-zinc-800 hover:bg-white"
+                ? "border-white/20 text-white hover:bg-white/10"
+                : "border-black/15 text-neutral-800 hover:bg-black/5"
             }`}
           >
             →
           </button>
         </div>
 
-        <p className="t-caption opacity-65 text-center">
+        <p className="text-[12px] opacity-60 text-center">
           Geser untuk lihat tema · Ketuk kartu untuk membalik ↻
         </p>
       </div>

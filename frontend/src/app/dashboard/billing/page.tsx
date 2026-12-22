@@ -247,11 +247,11 @@ function BillingContent() {
 
           {/* Available Plans (Dynamically managed by Admin FR-AD-06) */}
           <section>
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
               <h2 className="text-sm font-semibold text-zinc-950">
                 Pilihan Paket Cardén
               </h2>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-semibold">
+              <span className="font-mono-jb text-[11px] uppercase tracking-[0.1em] text-[#B91C1C]">
                 Harga Peluncuran · Diskon hingga 66%
               </span>
             </div>
@@ -265,20 +265,20 @@ function BillingContent() {
                 return (
                   <div
                     key={plan.id}
-                    className={`bg-white rounded-2xl p-6 flex flex-col justify-between gap-5 border ${
+                    className={`bg-white rounded-xl p-6 flex flex-col justify-between gap-5 border ${
                       plan.is_featured
-                        ? "border-zinc-950 ring-1 ring-zinc-950 shadow-sm"
-                        : "border-zinc-200"
+                        ? "border-[#111111]"
+                        : "border-[#E5E5E5]"
                     }`}
                   >
                     <div>
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-baseline justify-between gap-2">
                         <h3 className="text-base font-semibold text-zinc-950">
                           {plan.name}
                         </h3>
                         {plan.is_featured && (
-                          <span className="t-mono font-mono-jb uppercase px-2 py-0.5 rounded bg-zinc-950 text-white">
-                            Best Value
+                          <span className="font-mono-jb text-[10px] uppercase tracking-[0.1em] text-[#737373]">
+                            Populer
                           </span>
                         )}
                       </div>
@@ -288,17 +288,17 @@ function BillingContent() {
 
                       <div className="mt-4">
                         {promo.hasDiscount && promo.originalPriceIDR && (
-                          <div className="flex items-center gap-2 mb-1">
+                          <div className="flex items-baseline gap-2 mb-0.5">
                             <span className="text-xs text-zinc-400 line-through font-mono-jb">
                               {formatIDR(promo.originalPriceIDR)}
                             </span>
-                            <span className="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-semibold">
-                              Diskon {promo.discountPercent}%
+                            <span className="font-mono-jb text-[11px] font-medium text-[#B91C1C]">
+                              Hemat {promo.discountPercent}%
                             </span>
                           </div>
                         )}
                         <div className="flex items-baseline gap-1">
-                          <span className="text-2xl font-bold text-zinc-950">
+                          <span className="text-2xl font-bold tabular-nums text-zinc-950">
                             {formatIDR(plan.price_idr)}
                           </span>
                           <span className="text-xs text-zinc-500">

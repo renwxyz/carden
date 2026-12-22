@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import type {
   BusinessCardData,
   CardLink,
@@ -23,6 +24,8 @@ import { HERO_THEME_DECK, HeroStackedDeck } from "@/components/hero-stacked-deck
 const APP_BASE_URL = (
   process.env.NEXT_PUBLIC_APP_URL || "https://carden.my.id"
 ).replace(/\/+$/, "");
+
+const DISPLAY_DOMAIN = APP_BASE_URL.replace(/^https?:\/\//i, "");
 
 const DEMO_PERSONAL_DATA: PersonalCardData = {
   avatar_url:
@@ -104,7 +107,6 @@ const DEMO_SOCIALS: CardSocial[] = [
   { id: "s5", card_id: "demo", platform: "email", handle_or_url: "nadia@studiokarsa.id", sort_order: 4 },
 ];
 
-// Fallback matches seeded 000003_seed_plans.up.sql; live API overrides automatically on mount
 const FALLBACK_PLANS: SubscriptionPlan[] = [
   {
     id: "fallback-free",
@@ -146,6 +148,7 @@ const FALLBACK_PLANS: SubscriptionPlan[] = [
       "Akses penuh Pastel Pack (Strawberry, Matcha, Lavender)",
       "Kustomisasi warna aksen & tombol yang selalu nyaman dibaca",
       "Aksen charm & motif permukaan eksklusif",
+      "Statistik interaksi detail per kartu",
     ],
     sort_order: 2,
     is_featured: true,
@@ -155,7 +158,8 @@ const FALLBACK_PLANS: SubscriptionPlan[] = [
     id: "fallback-yearly",
     code: "premium-yearly",
     name: "Premium Tahunan",
-    description: "Paling hemat — akses penuh sepanjang tahun dengan harga peluncuran.",
+    description:
+      "Paling hemat — akses penuh sepanjang tahun dengan harga peluncuran.",
     tier: "premium",
     price_idr: 89999,
     duration_days: 365,
@@ -168,6 +172,7 @@ const FALLBACK_PLANS: SubscriptionPlan[] = [
       "2 Personal Cards + 3 Business Cards",
       "Akses penuh Pastel Pack & kustomisasi warna",
       "Hemat ~25% ekstra dibanding paket bulanan promo",
+      "Statistik interaksi detail per kartu",
     ],
     sort_order: 3,
     is_featured: false,
@@ -175,29 +180,54 @@ const FALLBACK_PLANS: SubscriptionPlan[] = [
   },
 ];
 
-const HIGHLIGHTS = [
+const EDITORIAL_INDEX = [
   {
-    eyebrow: "DUAL IDENTITAS",
+    num: "01",
     title: "Personal & Business saling terhubung",
-    desc: "Pisahkan sisi kasual dan profesional tanpa kehilangan konteks. Pindah dari profil bio ke kartu nama ber-QR dalam satu ketukan.",
+    desc: "Pisahkan sisi kasual dan profesional Anda tanpa kehilangan konteks. Pindah dari profil bio media sosial ke kartu nama ber-QR dalam satu ketukan.",
   },
   {
-    eyebrow: "EDIT LANGSUNG",
+    num: "02",
     title: "Ubah isi kartu semudah mengetuknya",
-    desc: "Lupakan form pengaturan yang berbelit. Ketuk langsung bagian kartu untuk mengganti foto, teks, tautan, maupun warna dari ponsel.",
+    desc: "Lupakan formulir pengaturan yang panjang dan berbelit. Ketuk langsung bagian kartu yang ingin diubah—foto, teks, tautan, hingga warna—langsung dari ponsel.",
   },
   {
-    eyebrow: "SIAP DIBAGIKAN",
-    title: "Statistik real-time & siap kapan saja",
-    desc: "Pantau kunjungan, interaksi, dan klik tautan langsung di dashboard. Pasang Cardén di layar utama ponsel untuk berbagi QR lebih cepat.",
+    num: "03",
+    title: "Scan kamera, simpan kontak, tanpa install aplikasi",
+    desc: "Tunjukkan QR kartu Anda saat bertemu langsung. Lawan bicara cukup mengarahkan kamera ponsel untuk membuka kartu dan menyimpan kontak (.vcf) seketika.",
+  },
+];
+
+const FAQ_ITEMS = [
+  {
+    q: "Apakah orang yang menerima kartu saya perlu mengunduh aplikasi?",
+    a: "Tidak sama sekali. Kartu Cardén langsung terbuka cepat di browser ponsel siapa pun—cukup scan QR pakai kamera bawaan atau ketuk tautan dari bio maupun chat.",
+  },
+  {
+    q: "Apakah paket Free benar-benar gratis selamanya?",
+    a: "Ya. Paket Free memberi Anda 1 Personal Card dan 2 Business Cards, 3 tema Default Pack, QR dinamis, ekspor kontak .vcf, serta statistik kunjungan tanpa batas waktu.",
+  },
+  {
+    q: "Bisakah saya mengganti nama tautan (slug) atau tema kapan saja?",
+    a: "Bisa. Anda dapat mengganti slug, tema, foto, dan tautan kapan saja dari Studio di ponsel. Kode QR otomatis mengikuti tautan terbaru Anda.",
+  },
+  {
+    q: "Bagaimana cara mengakses kartu saya dengan cepat saat sedang bertemu orang?",
+    a: "Anda bisa memasang Cardén langsung ke layar utama ponsel (Add to Home Screen / Install App) agar terbuka layar penuh seperti aplikasi, lalu tampilkan QR langsung dari Dashboard.",
   },
 ];
 
 export function HomeShowcase() {
   const { me } = useAuth();
+  const router = useRouter();
 
   const [deckIndex, setDeckIndex] = useState<number>(0);
   const [cardType, setCardType] = useState<CardType>("personal");
+  const [claimedSlug, setClaimedSlug] = useState<string>("");
+  const [billingCycle, setBillingCycle] = useState<"monthly" | "yearly">(
+    "monthly"
+  );
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [plans, setPlans] = useState<SubscriptionPlan[]>(FALLBACK_PLANS);
 
   // Sync live active subscription plans from backend (respects FR-AD-06 admin customizations)
@@ -210,7 +240,7 @@ export function HomeShowcase() {
           setPlans(res.data);
         }
       } catch {
-        // Keep seeded fallback plans seamlessly
+        // Keep fallback plans seamlessly
       }
     })();
     return () => {
@@ -226,9 +256,32 @@ export function HomeShowcase() {
   const theme = useMemo(() => resolveTheme(activePreset), [activePreset]);
   const t = theme.tokens;
 
-  const handleModeSwitch = (nextMode: CardType) => {
-    setCardType(nextMode);
-  };
+  // Separate Free, Monthly Premium, Yearly Premium (+ any extra custom admin plans)
+  const { freePlan, activePremiumPlan, extraPlans } = useMemo(() => {
+    const free = plans.find((p) => p.tier === "free") ?? FALLBACK_PLANS[0];
+    const monthly =
+      plans.find(
+        (p) =>
+          p.tier === "premium" &&
+          (p.code === "premium-monthly" ||
+            (p.duration_days > 0 && p.duration_days <= 45))
+      ) ?? FALLBACK_PLANS[1];
+    const yearly =
+      plans.find(
+        (p) =>
+          p.tier === "premium" &&
+          (p.code === "premium-yearly" || p.duration_days >= 300)
+      ) ?? FALLBACK_PLANS[2];
+
+    const knownIds = new Set([free.id, monthly.id, yearly.id]);
+    const extras = plans.filter((p) => !knownIds.has(p.id));
+
+    return {
+      freePlan: free,
+      activePremiumPlan: billingCycle === "monthly" ? monthly : yearly,
+      extraPlans: extras,
+    };
+  }, [plans, billingCycle]);
 
   const dashboardHref = me
     ? me.user.role === "admin"
@@ -245,46 +298,74 @@ export function HomeShowcase() {
       : `/register?plan=${encodeURIComponent(plan.code)}`;
   };
 
+  const handleClaimSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = claimedSlug.trim().toLowerCase().replace(/[^a-z0-9-]/g, "");
+    if (me) {
+      if (me.user.role === "admin") {
+        router.push("/admin");
+      } else {
+        router.push(
+          cleaned
+            ? `/dashboard?slug=${encodeURIComponent(cleaned)}`
+            : "/dashboard"
+        );
+      }
+      return;
+    }
+    router.push(
+      cleaned ? `/register?slug=${encodeURIComponent(cleaned)}` : "/register"
+    );
+  };
+
+  const premiumPromo = getPlanPromoDisplay(activePremiumPlan);
+
   return (
-    <div className="min-h-[100dvh] flex flex-col bg-[#F4F5F7] text-[#111827]">
-      {/* Sticky Minimal Mobile-First Navbar */}
-      <header className="sticky top-0 z-40 bg-white/85 backdrop-blur-md border-b border-zinc-200/80">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-2">
+    <div className="min-h-[100dvh] flex flex-col bg-[#FAFAFA] text-[#111111]">
+      {/* NAVBAR: Fixed 56px, flat architectural hairline, zero badges */}
+      <header className="sticky top-0 z-40 bg-[#FAFAFA]/90 backdrop-blur-md border-b border-[#E5E5E5]">
+        <div className="max-w-[1040px] mx-auto px-5 sm:px-8 h-14 flex items-center justify-between gap-3">
           <Link
             href="/"
-            className="text-base font-semibold tracking-tight text-zinc-950 shrink-0"
+            className="text-[16px] font-semibold tracking-[-0.02em] text-[#111111] shrink-0"
           >
             Cardén
           </Link>
 
-          <nav className="flex items-center gap-1.5 sm:gap-2.5">
+          <nav className="flex items-center gap-1 sm:gap-2">
             <a
               href="#pricing"
-              className="min-h-[36px] px-2.5 sm:px-3 rounded-lg text-xs font-medium text-zinc-600 hover:text-zinc-950 hover:bg-zinc-100 inline-flex items-center transition"
+              className="min-h-[36px] px-2.5 sm:px-3 rounded-lg text-[13px] font-medium text-[#525252] hover:text-[#111111] inline-flex items-center transition"
             >
               Harga
+            </a>
+            <a
+              href="#faq"
+              className="hidden sm:inline-flex min-h-[36px] px-3 rounded-lg text-[13px] font-medium text-[#525252] hover:text-[#111111] items-center transition"
+            >
+              FAQ
             </a>
 
             {me ? (
               <Link
                 href={dashboardHref}
-                className="min-h-[38px] px-3.5 rounded-lg bg-zinc-950 text-white text-xs font-semibold inline-flex items-center hover:bg-zinc-800 transition"
+                className="min-h-[36px] px-3.5 rounded-lg bg-[#111111] text-white text-[13px] font-medium inline-flex items-center hover:bg-[#262626] transition"
               >
-                {me.user.role === "admin" ? "Admin Panel" : "Dashboard"}
+                {me.user.role === "admin" ? "Admin" : "Dashboard"}
               </Link>
             ) : (
               <>
                 <Link
                   href="/login"
-                  className="min-h-[38px] px-3 rounded-lg text-xs font-medium text-zinc-700 hover:bg-zinc-100 inline-flex items-center transition"
+                  className="min-h-[36px] px-2.5 sm:px-3 rounded-lg text-[13px] font-medium text-[#525252] hover:text-[#111111] inline-flex items-center transition"
                 >
                   Masuk
                 </Link>
                 <Link
                   href="/register"
-                  className="min-h-[38px] px-3.5 rounded-lg bg-zinc-950 text-white text-xs font-semibold inline-flex items-center hover:bg-zinc-800 transition shadow-xs"
+                  className="min-h-[36px] px-3.5 rounded-lg bg-[#111111] text-white text-[13px] font-medium inline-flex items-center hover:bg-[#262626] transition"
                 >
-                  Mulai Gratis
+                  Mulai
                 </Link>
               </>
             )}
@@ -292,7 +373,7 @@ export function HomeShowcase() {
         </div>
       </header>
 
-      {/* SECTION 1: Mobile-First Interactive 3D Hero Stage */}
+      {/* SECTION 1: HERO SHOWCASE (Dynamic Stage + Claim-Link Hook + Looped Card Deck) */}
       <section
         className="w-full transition-colors duration-300 border-b border-black/10"
         style={{
@@ -306,54 +387,80 @@ export function HomeShowcase() {
           backgroundSize: "100% 100%, 22px 22px",
         }}
       >
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-7 pb-10 sm:py-14 lg:py-16 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-          {/* Copy Column */}
-          <div className="lg:col-span-6 flex flex-col items-center lg:items-start text-center lg:text-left gap-4">
-            <h1 className="text-[30px] sm:text-4xl lg:text-[44px] font-semibold tracking-tight leading-[1.1] max-w-md">
+        <div className="max-w-[1040px] mx-auto px-5 sm:px-8 pt-10 pb-14 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-10 items-center">
+          {/* Left 5 Cols: Editorial Copy + Claim-Link Hook */}
+          <div className="lg:col-span-5 flex flex-col items-center lg:items-start text-center lg:text-left gap-5">
+            <h1 className="text-[32px] sm:text-[40px] lg:text-[48px] font-semibold tracking-[-0.035em] leading-[1.06] max-w-[14ch]">
               Satu kartu untuk semua perkenalan.
             </h1>
 
-            <p className="text-sm sm:text-[15px] leading-relaxed opacity-80 max-w-md">
+            <p className="text-[14px] sm:text-[15px] leading-[1.6] opacity-80 max-w-[40ch]">
               Satukan profil personal, tautan penting, dan kartu nama
-              profesional Anda dalam satu tautan yang terasa hidup, rapi, dan
-              langsung siap disimpan ke kontak.
+              profesional Anda dalam satu tautan yang rapi dan langsung siap
+              disimpan ke kontak.
             </p>
 
-            {/* Primary CTA row */}
-            <div className="w-full sm:w-auto flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-1">
-              <Link
-                href={dashboardHref}
-                className="min-h-[46px] px-6 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center justify-center transition shadow-sm hover:opacity-90"
+            {/* Linktree-Inspired Claim Username / Slug Input */}
+            <form
+              onSubmit={handleClaimSubmit}
+              className="w-full max-w-[420px] flex flex-col sm:flex-row gap-2 pt-1"
+            >
+              <div className="flex-1 min-h-[44px] flex items-center rounded-lg bg-white text-[#111111] border border-black/15 focus-within:border-[#111111] px-3 transition">
+                <span className="font-mono-jb text-[12px] text-[#737373] select-none shrink-0">
+                  {DISPLAY_DOMAIN}/
+                </span>
+                <input
+                  type="text"
+                  value={claimedSlug}
+                  onChange={(e) =>
+                    setClaimedSlug(
+                      e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "")
+                    )
+                  }
+                  placeholder="nama-anda"
+                  aria-label="Klaim tautan kartu Anda"
+                  className="w-full min-w-0 bg-transparent text-[13px] font-mono-jb text-[#111111] placeholder:text-[#A3A3A3] focus:outline-none py-2.5"
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="min-h-[44px] px-5 rounded-lg text-[13px] font-semibold shrink-0 transition hover:opacity-90 cursor-pointer"
                 style={{ backgroundColor: t.cta_bg, color: t.cta_ink }}
               >
-                {me ? "Buka Dashboard Saya" : "Buat Kartu Gratis"}
-              </Link>
+                {me ? "Buat Kartu" : "Klaim Gratis"}
+              </button>
+            </form>
+
+            <div className="flex items-center gap-4 text-[13px] opacity-75">
+              <span>Gratis selamanya</span>
+              <span className="opacity-40">·</span>
               <a
                 href="#pricing"
-                className="min-h-[46px] px-5 rounded-xl border border-black/15 bg-white/85 text-slate-900 hover:bg-white text-xs sm:text-sm font-medium inline-flex items-center justify-center transition"
+                className="underline decoration-current/40 underline-offset-4 hover:opacity-100 transition"
               >
-                Lihat Paket
+                Harga peluncuran ↓
               </a>
             </div>
           </div>
 
-          {/* Interactive 3D Card Showcase Column */}
-          <div className="lg:col-span-6 flex flex-col items-center gap-4">
-            {/* Compact Card Type Switch */}
+          {/* Right 7 Cols: Context Switch + Looped Stacked Card Deck */}
+          <div className="lg:col-span-7 flex flex-col items-center gap-4">
+            {/* Clean 36px Segmented Switch (Personal | Business) */}
             <div
-              className="inline-flex p-0.5 rounded-xl bg-black/5 border border-black/10 backdrop-blur-xs"
+              className="inline-flex h-9 p-0.5 rounded-lg bg-black/5 border border-black/10"
               role="tablist"
-              aria-label="Pilih Format Kartu"
+              aria-label="Pilih Jenis Kartu"
             >
               <button
                 type="button"
                 role="tab"
                 aria-selected={cardType === "personal"}
-                onClick={() => handleModeSwitch("personal")}
-                className={`min-h-[34px] px-4 rounded-[10px] text-xs font-semibold transition cursor-pointer ${
+                onClick={() => setCardType("personal")}
+                className={`px-4 rounded-[6px] text-[12px] font-semibold transition cursor-pointer ${
                   cardType === "personal"
-                    ? "bg-white text-slate-950 shadow-xs"
-                    : "opacity-75 hover:opacity-100"
+                    ? "bg-white text-[#111111]"
+                    : "opacity-70 hover:opacity-100"
                 }`}
               >
                 Personal
@@ -362,18 +469,17 @@ export function HomeShowcase() {
                 type="button"
                 role="tab"
                 aria-selected={cardType === "business"}
-                onClick={() => handleModeSwitch("business")}
-                className={`min-h-[34px] px-4 rounded-[10px] text-xs font-semibold transition cursor-pointer ${
+                onClick={() => setCardType("business")}
+                className={`px-4 rounded-[6px] text-[12px] font-semibold transition cursor-pointer ${
                   cardType === "business"
-                    ? "bg-white text-slate-950 shadow-xs"
-                    : "opacity-75 hover:opacity-100"
+                    ? "bg-white text-[#111111]"
+                    : "opacity-70 hover:opacity-100"
                 }`}
               >
                 Business
               </button>
             </div>
 
-            {/* Looped Stacked 3D Card Deck (Swipe to cycle 6 themes + dynamic Free/Premium badge + Tap to Flip) */}
             <HeroStackedDeck
               cardType={cardType}
               activeIndex={deckIndex}
@@ -384,243 +490,320 @@ export function HomeShowcase() {
               links={DEMO_LINKS}
               socials={DEMO_SOCIALS}
               onSwitchCardType={() =>
-                handleModeSwitch(cardType === "personal" ? "business" : "personal")
+                setCardType((prev) =>
+                  prev === "personal" ? "business" : "personal"
+                )
               }
             />
           </div>
         </div>
       </section>
 
-      {/* SECTION 2: Concise Mobile-First Product Highlights */}
-      <section className="w-full bg-white border-b border-zinc-200">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
-          <div className="max-w-lg">
-            <span className="t-mono font-mono-jb uppercase text-zinc-500">
+      {/* SECTION 2: SWISS EDITORIAL NUMBERED INDEX (Zero Generic Icon Cards) */}
+      <section className="w-full bg-[#FAFAFA] border-b border-[#E5E5E5]">
+        <div className="max-w-[1040px] mx-auto px-5 sm:px-8 py-16 lg:py-24 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+          <div className="lg:col-span-4 lg:sticky lg:top-24">
+            <p className="font-mono-jb text-[11px] uppercase tracking-[0.12em] text-[#737373]">
               Mengapa Cardén
-            </span>
-            <h2 className="mt-2 text-2xl sm:text-3xl font-semibold tracking-tight text-zinc-950">
+            </p>
+            <h2 className="mt-3 text-[24px] sm:text-[32px] font-semibold tracking-[-0.03em] leading-[1.12] text-[#111111]">
               Lebih berkesan dari sekadar daftar tautan.
             </h2>
           </div>
 
-          <div className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
-            {HIGHLIGHTS.map((item) => (
-              <article
-                key={item.eyebrow}
-                className="rounded-2xl border border-zinc-200 bg-[#F9FAFB] p-5 flex flex-col gap-2"
+          <div className="lg:col-span-8 divide-y divide-[#E5E5E5] border-t border-b border-[#E5E5E5]">
+            {EDITORIAL_INDEX.map((item) => (
+              <div
+                key={item.num}
+                className="py-6 sm:py-7 grid grid-cols-1 sm:grid-cols-12 gap-2 sm:gap-6 items-baseline"
               >
-                <span className="t-mono font-mono-jb uppercase text-zinc-500">
-                  {item.eyebrow}
+                <span className="sm:col-span-2 font-mono-jb text-[12px] text-[#737373]">
+                  {item.num}
                 </span>
-                <h3 className="text-sm sm:text-base font-semibold text-zinc-950">
-                  {item.title}
-                </h3>
-                <p className="text-xs sm:text-[13px] text-zinc-600 leading-relaxed">
-                  {item.desc}
-                </p>
-              </article>
+                <div className="sm:col-span-10 space-y-2">
+                  <h3 className="text-[16px] font-semibold tracking-[-0.015em] text-[#111111]">
+                    {item.title}
+                  </h3>
+                  <p className="text-[14px] sm:text-[15px] leading-[1.6] text-[#525252] max-w-[48ch]">
+                    {item.desc}
+                  </p>
+                </div>
+              </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* SECTION 3: Dynamic Pricing Section (Synced with Admin subscription_plans) */}
-      <section id="pricing" className="w-full bg-[#F4F5F7] scroll-mt-16">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-14 sm:py-20">
-          <div className="text-center max-w-xl mx-auto">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-semibold">
-              <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-              Harga Spesial Peluncuran · Diskon hingga 66%
-            </span>
-            <h2 className="mt-3 text-2xl sm:text-3xl font-semibold tracking-tight text-zinc-950">
-              Mulai gratis, naik kelas saat butuh lebih.
-            </h2>
-            <p className="mt-2 text-xs sm:text-sm text-zinc-600">
-              Tanpa kartu kredit untuk memulai. Nikmati harga promo peluncuran
-              selama periode awal untuk membuka seluruh Pastel Pack dan kuota
-              kartu tambahan.
-            </p>
+      {/* SECTION 3: ARCHITECTURAL 2-COLUMN PRICING (Blinq/Linktree Pattern · Zero Pill Badges) */}
+      <section
+        id="pricing"
+        className="w-full bg-white border-b border-[#E5E5E5] scroll-mt-14"
+      >
+        <div className="max-w-[1040px] mx-auto px-5 sm:px-8 py-16 lg:py-24">
+          {/* Header + Billing Cycle Toggle */}
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-10 border-b border-[#E5E5E5]">
+            <div className="max-w-[48ch]">
+              <p className="font-mono-jb text-[11px] uppercase tracking-[0.12em] text-[#B91C1C]">
+                Harga Peluncuran · Diskon hingga 66%
+              </p>
+              <h2 className="mt-3 text-[24px] sm:text-[32px] font-semibold tracking-[-0.03em] leading-[1.12] text-[#111111]">
+                Mulai gratis, naik kelas saat butuh lebih.
+              </h2>
+            </div>
+
+            {/* Clean 36px Monthly / Yearly Switch */}
+            <div
+              className="inline-flex h-9 p-0.5 rounded-lg bg-[#F5F5F5] border border-[#E5E5E5] self-start md:self-auto"
+              role="tablist"
+              aria-label="Periode Langganan"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={billingCycle === "monthly"}
+                onClick={() => setBillingCycle("monthly")}
+                className={`px-4 rounded-[6px] text-[12px] font-semibold transition cursor-pointer ${
+                  billingCycle === "monthly"
+                    ? "bg-white text-[#111111] border border-[#E5E5E5]"
+                    : "text-[#525252] hover:text-[#111111]"
+                }`}
+              >
+                Bulanan
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={billingCycle === "yearly"}
+                onClick={() => setBillingCycle("yearly")}
+                className={`px-4 rounded-[6px] text-[12px] font-semibold transition cursor-pointer flex items-center gap-1.5 ${
+                  billingCycle === "yearly"
+                    ? "bg-white text-[#111111] border border-[#E5E5E5]"
+                    : "text-[#525252] hover:text-[#111111]"
+                }`}
+              >
+                <span>Tahunan</span>
+                <span className="font-mono-jb text-[10px] text-[#B91C1C]">
+                  -25%
+                </span>
+              </button>
+            </div>
           </div>
 
-          <div className="mt-8 sm:mt-10 grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5 items-stretch">
-            {plans.map((plan) => {
-              const isFeatured = plan.is_featured;
-              const isFree = plan.tier === "free" || plan.price_idr === 0;
-              const promo = getPlanPromoDisplay(plan);
+          {/* 2 Balanced Architectural Columns: Free vs Premium */}
+          <div className="mt-10 grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
+            {/* FREE CARD */}
+            <article className="rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] p-6 sm:p-8 flex flex-col justify-between">
+              <div>
+                <div className="flex items-baseline justify-between gap-2">
+                  <h3 className="text-[18px] font-semibold tracking-[-0.02em] text-[#111111]">
+                    {freePlan.name}
+                  </h3>
+                  <span className="font-mono-jb text-[11px] uppercase tracking-[0.1em] text-[#737373]">
+                    Selamanya
+                  </span>
+                </div>
 
-              return (
+                <p className="mt-2 text-[14px] leading-[1.55] text-[#525252]">
+                  {freePlan.description}
+                </p>
+
+                <div className="mt-7 pb-7 border-b border-[#E5E5E5]">
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="text-[32px] sm:text-[36px] font-bold tracking-[-0.03em] tabular-nums text-[#111111]">
+                      {formatIDR(freePlan.price_idr)}
+                    </span>
+                    <span className="text-[13px] text-[#737373]">
+                      / selamanya
+                    </span>
+                  </div>
+                  <p className="mt-1.5 text-[12px] text-[#737373]">
+                    Tanpa kartu kredit · langsung aktif
+                  </p>
+                </div>
+
+                <ul className="mt-6 space-y-3 text-[14px] text-[#404040]">
+                  {(freePlan.features || []).map((feat, idx) => (
+                    <li key={idx} className="flex items-start gap-2.5">
+                      <span className="text-[#111111] font-medium shrink-0">
+                        ✓
+                      </span>
+                      <span>{feat}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <Link
+                href={billingOrRegisterHref(freePlan)}
+                className="mt-8 w-full min-h-[44px] rounded-lg border border-[#D4D4D4] bg-white text-[#111111] hover:border-[#111111] text-[13px] font-semibold inline-flex items-center justify-center transition"
+              >
+                Mulai Gratis
+              </Link>
+            </article>
+
+            {/* PREMIUM CARD (Pure Dark Surface Inversion, Zero Pill Stickers) */}
+            <article className="rounded-xl border border-[#111111] bg-[#111111] text-white p-6 sm:p-8 flex flex-col justify-between">
+              <div>
+                <div className="flex items-baseline justify-between gap-2">
+                  <h3 className="text-[18px] font-semibold tracking-[-0.02em]">
+                    {activePremiumPlan.name}
+                  </h3>
+                  <span className="font-mono-jb text-[11px] uppercase tracking-[0.1em] text-[#A3A3A3]">
+                    {billingCycle === "yearly" ? "Paling Hemat" : "Populer"}
+                  </span>
+                </div>
+
+                <p className="mt-2 text-[14px] leading-[1.55] text-[#A3A3A3]">
+                  {activePremiumPlan.description}
+                </p>
+
+                <div className="mt-7 pb-7 border-b border-white/15">
+                  {premiumPromo.hasDiscount && premiumPromo.originalPriceIDR && (
+                    <div className="flex items-baseline gap-2.5 mb-1">
+                      <span className="font-mono-jb text-[13px] line-through text-[#737373]">
+                        {formatIDR(premiumPromo.originalPriceIDR)}
+                      </span>
+                      <span className="font-mono-jb text-[12px] font-medium text-[#34D399]">
+                        Hemat {premiumPromo.discountPercent}%
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="text-[32px] sm:text-[36px] font-bold tracking-[-0.03em] tabular-nums text-white">
+                      {formatIDR(activePremiumPlan.price_idr)}
+                    </span>
+                    <span className="text-[13px] text-[#A3A3A3]">
+                      {formatPlanDuration(activePremiumPlan.duration_days)}
+                    </span>
+                  </div>
+
+                  <p className="mt-1.5 text-[12px] text-[#A3A3A3]">
+                    {premiumPromo.monthlyEquivalentIDR
+                      ? `Setara ${formatIDR(premiumPromo.monthlyEquivalentIDR)} / bulan · harga peluncuran`
+                      : "Harga spesial periode peluncuran"}
+                  </p>
+                </div>
+
+                <ul className="mt-6 space-y-3 text-[14px] text-[#E5E5E5]">
+                  {(activePremiumPlan.features || []).map((feat, idx) => (
+                    <li key={idx} className="flex items-start gap-2.5">
+                      <span className="text-[#34D399] font-medium shrink-0">
+                        ✓
+                      </span>
+                      <span>{feat}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <Link
+                href={billingOrRegisterHref(activePremiumPlan)}
+                className="mt-8 w-full min-h-[44px] rounded-lg bg-white text-[#111111] hover:bg-[#E5E5E5] text-[13px] font-semibold inline-flex items-center justify-center transition"
+              >
+                Pilih {activePremiumPlan.name}
+              </Link>
+            </article>
+          </div>
+
+          {/* Any Additional Custom Admin Plans (if created via /admin/plans) */}
+          {extraPlans.length > 0 && (
+            <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-6">
+              {extraPlans.map((plan) => (
                 <article
                   key={plan.id}
-                  className={`rounded-2xl p-6 flex flex-col justify-between transition ${
-                    isFeatured
-                      ? "bg-zinc-950 text-white border border-zinc-900 shadow-xl ring-1 ring-zinc-900/10"
-                      : "bg-white text-zinc-950 border border-zinc-200 shadow-xs"
-                  }`}
+                  className="rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] p-6 flex flex-col justify-between gap-5"
                 >
                   <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-base font-semibold">{plan.name}</h3>
-                      {isFeatured ? (
-                        <span className="t-mono font-mono-jb uppercase px-2.5 py-1 rounded-full bg-pink-500/20 text-pink-200 border border-pink-400/30">
-                          Populer
-                        </span>
-                      ) : isFree ? (
-                        <span className="t-mono font-mono-jb uppercase px-2.5 py-1 rounded-full bg-zinc-100 text-zinc-600">
-                          Gratis
-                        </span>
-                      ) : (
-                        <span className="t-mono font-mono-jb uppercase px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          Paling Hemat
-                        </span>
-                      )}
+                    <div className="flex items-baseline justify-between gap-2">
+                      <h3 className="text-[16px] font-semibold text-[#111111]">
+                        {plan.name}
+                      </h3>
+                      <span className="font-mono-jb text-[12px] font-semibold text-[#111111]">
+                        {formatIDR(plan.price_idr)}{" "}
+                        {formatPlanDuration(plan.duration_days)}
+                      </span>
                     </div>
-
                     {plan.description && (
-                      <p
-                        className={`mt-2 text-xs leading-relaxed ${
-                          isFeatured ? "text-zinc-300" : "text-zinc-600"
-                        }`}
-                      >
+                      <p className="mt-1.5 text-[13px] text-[#525252]">
                         {plan.description}
                       </p>
                     )}
-
-                    {/* Price + Launch Discount Strikethrough */}
-                    <div className="mt-5">
-                      {promo.hasDiscount && promo.originalPriceIDR && (
-                        <div className="flex items-center gap-2 mb-1">
-                          <span
-                            className={`text-xs line-through font-mono-jb ${
-                              isFeatured ? "text-zinc-400" : "text-zinc-400"
-                            }`}
-                          >
-                            {formatIDR(promo.originalPriceIDR)}
-                          </span>
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                              isFeatured
-                                ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/30"
-                                : "bg-rose-50 text-rose-700 border border-rose-200"
-                            }`}
-                          >
-                            Diskon {promo.discountPercent}%
-                          </span>
-                        </div>
-                      )}
-
-                      <div className="flex items-baseline gap-1.5">
-                        <span className="text-3xl font-bold tracking-tight">
-                          {formatIDR(plan.price_idr)}
-                        </span>
-                        <span
-                          className={`text-xs ${
-                            isFeatured ? "text-zinc-400" : "text-zinc-500"
-                          }`}
-                        >
-                          {formatPlanDuration(plan.duration_days)}
-                        </span>
-                      </div>
-
-                      {promo.monthlyEquivalentIDR && (
-                        <p
-                          className={`mt-1 text-[11px] font-medium ${
-                            isFeatured ? "text-emerald-300" : "text-emerald-700"
-                          }`}
-                        >
-                          Setara {formatIDR(promo.monthlyEquivalentIDR)} / bulan
-                        </p>
-                      )}
-                    </div>
-
-                    {/* Explicit Quota Chips */}
-                    <div className="mt-4 flex flex-wrap gap-1.5">
-                      <span
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-medium ${
-                          isFeatured
-                            ? "bg-white/10 text-zinc-100"
-                            : "bg-zinc-100 text-zinc-800"
-                        }`}
-                      >
-                        {plan.max_personal_cards} Personal
-                      </span>
-                      <span
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-medium ${
-                          isFeatured
-                            ? "bg-white/10 text-zinc-100"
-                            : "bg-zinc-100 text-zinc-800"
-                        }`}
-                      >
-                        {plan.max_business_cards} Business
-                      </span>
-                      {plan.allow_pastel_pack && (
-                        <span
-                          className={`px-2.5 py-1 rounded-lg text-[11px] font-medium ${
-                            isFeatured
-                              ? "bg-pink-500/20 text-pink-200"
-                              : "bg-pink-50 text-pink-800"
-                          }`}
-                        >
-                          Pastel Pack
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Feature Checklist */}
-                    <ul className="mt-5 space-y-2.5 text-xs">
-                      {(plan.features || []).map((feat, idx) => (
-                        <li key={idx} className="flex items-start gap-2">
-                          <span
-                            className={`mt-0.5 font-bold shrink-0 ${
-                              isFeatured ? "text-emerald-400" : "text-emerald-600"
-                            }`}
-                          >
-                            ✓
-                          </span>
-                          <span
-                            className={
-                              isFeatured ? "text-zinc-200" : "text-zinc-700"
-                            }
-                          >
-                            {feat}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
                   </div>
-
                   <Link
                     href={billingOrRegisterHref(plan)}
-                    className={`mt-7 w-full min-h-[44px] rounded-xl text-xs font-semibold inline-flex items-center justify-center transition ${
-                      isFeatured
-                        ? "bg-white text-zinc-950 hover:bg-zinc-100"
-                        : "bg-zinc-950 text-white hover:bg-zinc-800"
-                    }`}
+                    className="w-full min-h-[44px] rounded-lg bg-[#111111] text-white hover:bg-[#262626] text-[13px] font-semibold inline-flex items-center justify-center transition"
                   >
-                    {isFree ? "Mulai Gratis" : `Pilih ${plan.name}`}
+                    Pilih {plan.name}
                   </Link>
                 </article>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* SECTION 4: MINIMALIST FAQ ACCORDION (Blinq Friction-Reduction Pattern) */}
+      <section id="faq" className="w-full bg-[#FAFAFA] scroll-mt-14">
+        <div className="max-w-[1040px] mx-auto px-5 sm:px-8 py-16 lg:py-24 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+          <div className="lg:col-span-4">
+            <p className="font-mono-jb text-[11px] uppercase tracking-[0.12em] text-[#737373]">
+              Pertanyaan Umum
+            </p>
+            <h2 className="mt-3 text-[24px] sm:text-[32px] font-semibold tracking-[-0.03em] leading-[1.12] text-[#111111]">
+              Hal yang sering ditanyakan.
+            </h2>
+          </div>
+
+          <div className="lg:col-span-8 divide-y divide-[#E5E5E5] border-t border-b border-[#E5E5E5]">
+            {FAQ_ITEMS.map((item, idx) => {
+              const isOpen = openFaq === idx;
+              return (
+                <div key={item.q}>
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    onClick={() => setOpenFaq(isOpen ? null : idx)}
+                    className="w-full min-h-[56px] py-4 flex items-center justify-between gap-4 text-left cursor-pointer group"
+                  >
+                    <span className="text-[15px] font-medium text-[#111111] group-hover:opacity-75 transition">
+                      {item.q}
+                    </span>
+                    <span className="font-mono-jb text-[16px] text-[#737373] shrink-0">
+                      {isOpen ? "−" : "+"}
+                    </span>
+                  </button>
+                  {isOpen && (
+                    <p className="pb-5 text-[14px] leading-[1.6] text-[#525252] max-w-[54ch]">
+                      {item.a}
+                    </p>
+                  )}
+                </div>
               );
             })}
           </div>
         </div>
       </section>
 
-      {/* SECTION 4: Minimal Footer */}
-      <footer className="w-full bg-white border-t border-zinc-200 py-8 px-4 sm:px-6">
-        <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-zinc-500">
+      {/* QUIET 1-ROW FOOTER */}
+      <footer className="w-full bg-white border-t border-[#E5E5E5] py-7 px-5 sm:px-8">
+        <div className="max-w-[1040px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-[13px] text-[#737373]">
           <div className="flex items-center gap-2">
-            <span className="font-semibold text-zinc-950">Cardén</span>
+            <span className="font-semibold text-[#111111]">Cardén</span>
             <span>·</span>
             <span>Identitas Digital yang Berkesan</span>
           </div>
-          <div className="flex items-center gap-4">
-            <a href="#pricing" className="hover:text-zinc-950 transition">
+          <div className="flex items-center gap-5">
+            <a href="#pricing" className="hover:text-[#111111] transition">
               Harga
             </a>
-            <Link href="/login" className="hover:text-zinc-950 transition">
+            <a href="#faq" className="hover:text-[#111111] transition">
+              FAQ
+            </a>
+            <Link href="/login" className="hover:text-[#111111] transition">
               Masuk
             </Link>
-            <Link href="/register" className="hover:text-zinc-950 transition">
+            <Link href="/register" className="hover:text-[#111111] transition">
               Daftar
             </Link>
           </div>
