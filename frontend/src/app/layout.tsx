@@ -49,11 +49,11 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   title: {
-    default: "Cardén — 3D Flippable Digital Identity",
+    default: "Cardén — Kartu Identitas Digital Personal & Bisnis",
     template: "%s · Cardén",
   },
   description:
-    "Interactive 3D Personal & Business digital identity cards with dynamic QR, vCard export, and curated v1.1 themes.",
+    "Satukan profil personal, tautan penting, dan kartu nama profesional Anda dalam satu tautan yang rapi, interaktif, dan langsung siap disimpan ke kontak.",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",

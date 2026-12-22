@@ -105,7 +105,7 @@ const FALLBACK_PLANS: SubscriptionPlan[] = [
     id: "fallback-free",
     code: "free",
     name: "Free",
-    description: "Mulai identitas digital 3D Anda gratis selamanya.",
+    description: "Mulai membangun kartu identitas digital Anda gratis selamanya.",
     tier: "free",
     price_idr: 0,
     duration_days: 0,
@@ -114,10 +114,10 @@ const FALLBACK_PLANS: SubscriptionPlan[] = [
     allow_pastel_pack: false,
     allow_theme_overrides: false,
     features: [
-      "1 Personal Card (Portrait) + 2 Business Cards (Landscape)",
+      "1 Personal Card + 2 Business Cards",
       "3 tema Default Pack (Paper Light, Obsidian Dark, Warm Stone)",
-      "Dynamic QR Code scannable & ekspor kontak .vcf",
-      "Analitik kunjungan & interaksi langsung di dashboard",
+      "QR dinamis & simpan kontak (.vcf) sekali ketuk",
+      "Statistik kunjungan & interaksi langsung di dashboard",
     ],
     sort_order: 1,
     is_featured: false,
@@ -127,7 +127,7 @@ const FALLBACK_PLANS: SubscriptionPlan[] = [
     id: "fallback-monthly",
     code: "premium-monthly",
     name: "Premium Bulanan",
-    description: "Tema pastel eksklusif, kuota kartu lebih besar, & kustom warna.",
+    description: "Tema pastel eksklusif, kuota lebih lega, & kustomisasi warna bebas.",
     tier: "premium",
     price_idr: 29000,
     duration_days: 30,
@@ -138,8 +138,8 @@ const FALLBACK_PLANS: SubscriptionPlan[] = [
     features: [
       "2 Personal Cards + 3 Business Cards",
       "Akses penuh Pastel Pack (Strawberry, Matcha, Lavender)",
-      "Kustomisasi warna aksen & CTA tervalidasi WCAG 2.2",
-      "Pastel charm badge & motif permukaan eksklusif",
+      "Kustomisasi warna aksen & tombol yang selalu nyaman dibaca",
+      "Aksen charm & motif permukaan eksklusif",
     ],
     sort_order: 2,
     is_featured: true,
@@ -149,7 +149,7 @@ const FALLBACK_PLANS: SubscriptionPlan[] = [
     id: "fallback-yearly",
     code: "premium-yearly",
     name: "Premium Tahunan",
-    description: "Hemat hampir 30% dibanding berlangganan bulanan.",
+    description: "Hemat hampir 30% untuk akses penuh sepanjang tahun.",
     tier: "premium",
     price_idr: 249000,
     duration_days: 365,
@@ -158,10 +158,10 @@ const FALLBACK_PLANS: SubscriptionPlan[] = [
     allow_pastel_pack: true,
     allow_theme_overrides: true,
     features: [
-      "Semua fitur Premium Bulanan selama 365 hari penuh",
+      "Semua keunggulan Premium Bulanan selama 365 hari penuh",
       "2 Personal Cards + 3 Business Cards",
-      "Akses penuh Pastel Pack & kustom warna WCAG 2.2",
-      "Hemat ~Rp99.000 per tahun",
+      "Akses penuh Pastel Pack & kustomisasi warna",
+      "Hemat ~Rp99.000 dibanding tagihan bulanan",
     ],
     sort_order: 3,
     is_featured: false,
@@ -171,19 +171,19 @@ const FALLBACK_PLANS: SubscriptionPlan[] = [
 
 const HIGHLIGHTS = [
   {
-    eyebrow: "DUAL-CARD 3D",
+    eyebrow: "DUAL IDENTITAS",
     title: "Personal & Business saling terhubung",
-    desc: "Satu profil portrait untuk bio sosial media dan kartu bisnis landscape dengan Dynamic QR serta simpan kontak .vcf instan.",
+    desc: "Pisahkan sisi kasual dan profesional tanpa kehilangan konteks. Pindah dari profil bio ke kartu nama ber-QR dalam satu ketukan.",
   },
   {
-    eyebrow: "CANVAS STUDIO",
-    title: "Edit langsung di atas kartu dari HP",
-    desc: "Bukan form CMS yang rumit. Cukup ketuk bagian kartu untuk mengubah teks, foto, tautan, ikon sosial, hingga tema warna.",
+    eyebrow: "EDIT LANGSUNG",
+    title: "Ubah isi kartu semudah mengetuknya",
+    desc: "Lupakan form pengaturan yang berbelit. Ketuk langsung bagian kartu untuk mengganti foto, teks, tautan, maupun warna dari ponsel.",
   },
   {
-    eyebrow: "LIVE INSIGHTS",
-    title: "Tumpukan kartu & statistik real-time",
-    desc: "Pantau views, 3D flips, klik tautan, dan unduhan kontak langsung di dashboard yang bisa dipasang di Home Screen HP (PWA).",
+    eyebrow: "SIAP DIBAGIKAN",
+    title: "Statistik real-time & siap kapan saja",
+    desc: "Pantau kunjungan, interaksi, dan klik tautan langsung di dashboard. Pasang Cardén di layar utama ponsel untuk berbagi QR lebih cepat.",
   },
 ];
 
@@ -317,18 +317,16 @@ export function HomeShowcase() {
         }}
       >
         <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-7 pb-10 sm:py-14 lg:py-16 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-          {/* Copy Column (Compact on mobile so 3D card lands right in view!) */}
+          {/* Copy Column */}
           <div className="lg:col-span-6 flex flex-col items-center lg:items-start text-center lg:text-left gap-4">
-            <h1 className="text-[28px] sm:text-4xl lg:text-[42px] font-semibold tracking-tight leading-[1.12] max-w-md">
-              Satu tautan, dua kartu 3D yang solid.
+            <h1 className="text-[30px] sm:text-4xl lg:text-[44px] font-semibold tracking-tight leading-[1.1] max-w-md">
+              Satu kartu untuk semua perkenalan.
             </h1>
 
             <p className="text-sm sm:text-[15px] leading-relaxed opacity-80 max-w-md">
-              Kartu identitas digital 3D yang bisa dibalik —{" "}
-              <span className="font-medium">Personal Card</span> untuk bio &amp;
-              tautan, terhubung langsung ke{" "}
-              <span className="font-medium">Business Card</span> ber-QR dinamis
-              &amp; ekspor kontak <code>.vcf</code>.
+              Satukan profil personal, tautan penting, dan kartu nama
+              profesional Anda dalam satu tautan yang terasa hidup, rapi, dan
+              langsung siap disimpan ke kontak.
             </p>
 
             {/* Primary CTA row */}
@@ -344,7 +342,7 @@ export function HomeShowcase() {
                 href="#pricing"
                 className="min-h-[46px] px-5 rounded-xl border border-black/15 bg-white/85 text-slate-900 hover:bg-white text-xs sm:text-sm font-medium inline-flex items-center justify-center transition"
               >
-                Lihat Harga
+                Lihat Paket
               </a>
             </div>
           </div>
@@ -408,10 +406,10 @@ export function HomeShowcase() {
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
           <div className="max-w-lg">
             <span className="t-mono font-mono-jb uppercase text-zinc-500">
-              Dirancang untuk Mobile
+              Mengapa Cardén
             </span>
             <h2 className="mt-2 text-2xl sm:text-3xl font-semibold tracking-tight text-zinc-950">
-              Ringkas dibuka pengunjung, instan diedit dari HP.
+              Lebih berkesan dari sekadar daftar tautan.
             </h2>
           </div>
 
@@ -441,14 +439,14 @@ export function HomeShowcase() {
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-14 sm:py-20">
           <div className="text-center max-w-xl mx-auto">
             <span className="t-mono font-mono-jb uppercase text-zinc-500">
-              Harga Transparan
+              Paket &amp; Harga
             </span>
             <h2 className="mt-2 text-2xl sm:text-3xl font-semibold tracking-tight text-zinc-950">
-              Mulai gratis, upgrade kapan pun butuh lebih.
+              Mulai gratis, naik kelas saat butuh lebih.
             </h2>
             <p className="mt-2 text-xs sm:text-sm text-zinc-600">
-              Tanpa kartu kredit untuk paket Free. Kuota kartu &amp; akses Pastel
-              Pack langsung aktif otomatis setelah pembayaran terverifikasi.
+              Tanpa kartu kredit untuk memulai. Begitu upgrade, seluruh tema
+              Pastel Pack dan kuota kartu tambahan langsung terbuka otomatis.
             </p>
           </div>
 
@@ -587,7 +585,7 @@ export function HomeShowcase() {
           <div className="flex items-center gap-2">
             <span className="font-semibold text-zinc-950">Cardén</span>
             <span>·</span>
-            <span>3D Flippable Digital Identity</span>
+            <span>Identitas Digital yang Berkesan</span>
           </div>
           <div className="flex items-center gap-4">
             <a href="#pricing" className="hover:text-zinc-950 transition">

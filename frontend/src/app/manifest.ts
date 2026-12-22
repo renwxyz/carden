@@ -3,10 +3,10 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "Cardén — 3D Digital Identity",
+    name: "Cardén — Kartu Identitas Digital",
     short_name: "Cardén",
     description:
-      "Kartu identitas digital 3D interaktif Personal & Business dengan Dynamic QR dan ekspor vCard.",
+      "Satukan profil personal, tautan penting, dan kartu nama profesional Anda dalam satu tautan.",
     start_url: "/dashboard",
     scope: "/",
     display: "standalone",

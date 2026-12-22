@@ -477,8 +477,7 @@ export function HeroStackedDeck({
         </div>
 
         <p className="t-caption opacity-65 text-center">
-          Swipe kartu untuk lihat tema · Ketuk untuk flip{" "}
-          {isActiveBack ? "(Belakang)" : "(Depan)"} ↻
+          Geser untuk lihat tema · Ketuk kartu untuk membalik ↻
         </p>
       </div>
     </div>
