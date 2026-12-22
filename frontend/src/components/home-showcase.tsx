@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import type {
   BusinessCardData,
@@ -12,12 +12,8 @@ import type {
 } from "@/types/api";
 import { apiRequest } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
-import {
-  FALLBACK_THEME_PRESETS,
-  resolveTheme,
-  SolidCard3D,
-  type SolidCard3DHandle,
-} from "@/components/card-3d";
+import { FALLBACK_THEME_PRESETS, resolveTheme } from "@/components/card-3d";
+import { HERO_THEME_DECK, HeroStackedDeck } from "@/components/hero-stacked-deck";
 
 const APP_BASE_URL = (
   process.env.NEXT_PUBLIC_APP_URL || "https://carden.my.id"
@@ -101,15 +97,6 @@ const DEMO_SOCIALS: CardSocial[] = [
   { id: "s3", card_id: "demo", platform: "linkedin", handle_or_url: "nadiakusuma", sort_order: 2 },
   { id: "s4", card_id: "demo", platform: "youtube", handle_or_url: "@nadiakusuma", sort_order: 3 },
   { id: "s5", card_id: "demo", platform: "email", handle_or_url: "nadia@studiokarsa.id", sort_order: 4 },
-];
-
-const ALL_THEME_SLUGS: Array<{ slug: string; premium: boolean }> = [
-  { slug: "paper-light", premium: false },
-  { slug: "obsidian-dark", premium: false },
-  { slug: "warm-stone", premium: false },
-  { slug: "strawberry-milk", premium: true },
-  { slug: "matcha-butter", premium: true },
-  { slug: "lavender-cloud", premium: true },
 ];
 
 // Fallback matches seeded 000003_seed_plans.up.sql; live API overrides automatically on mount
@@ -218,9 +205,8 @@ function formatDuration(days: number): string {
 
 export function HomeShowcase() {
   const { me } = useAuth();
-  const cardRef = useRef<SolidCard3DHandle>(null);
 
-  const [themeSlug, setThemeSlug] = useState<string>("paper-light");
+  const [deckIndex, setDeckIndex] = useState<number>(0);
   const [cardType, setCardType] = useState<CardType>("personal");
   const [plans, setPlans] = useState<SubscriptionPlan[]>(FALLBACK_PLANS);
 
@@ -242,14 +228,16 @@ export function HomeShowcase() {
     };
   }, []);
 
+  const activeDeckItem =
+    HERO_THEME_DECK[deckIndex % HERO_THEME_DECK.length] ?? HERO_THEME_DECK[0];
   const activePreset =
-    FALLBACK_THEME_PRESETS[themeSlug] ?? FALLBACK_THEME_PRESETS["paper-light"];
+    FALLBACK_THEME_PRESETS[activeDeckItem.slug] ??
+    FALLBACK_THEME_PRESETS["paper-light"];
   const theme = useMemo(() => resolveTheme(activePreset), [activePreset]);
   const t = theme.tokens;
 
   const handleModeSwitch = (nextMode: CardType) => {
     setCardType(nextMode);
-    cardRef.current?.resetToFront();
   };
 
   const dashboardHref = me
@@ -397,73 +385,20 @@ export function HomeShowcase() {
               </button>
             </div>
 
-            {/* Live 3D Flippable Card */}
-            <SolidCard3D
-              ref={cardRef}
+            {/* Looped Stacked 3D Card Deck (Swipe to cycle 6 themes + dynamic Free/Premium badge + Tap to Flip) */}
+            <HeroStackedDeck
               cardType={cardType}
-              slug={cardType === "personal" ? "nadiakusuma" : "nadia-biz"}
-              canonicalUrl={`${APP_BASE_URL}/${
-                cardType === "personal" ? "nadiakusuma" : "nadia-biz"
-              }`}
-              cardData={
-                cardType === "personal" ? DEMO_PERSONAL_DATA : DEMO_BUSINESS_DATA
-              }
-              themePreset={activePreset}
+              activeIndex={deckIndex}
+              onIndexChange={setDeckIndex}
+              appBaseUrl={APP_BASE_URL}
+              personalData={DEMO_PERSONAL_DATA}
+              businessData={DEMO_BUSINESS_DATA}
               links={DEMO_LINKS}
               socials={DEMO_SOCIALS}
-              linkedCard={{
-                slug: cardType === "personal" ? "nadia-biz" : "nadiakusuma",
-                card_type: cardType === "personal" ? "business" : "personal",
-                display_name: "Nadia Kusuma",
-                company: "Studio Karsa",
-              }}
-              callbacks={{
-                onSwitchCard: () => {
-                  const next = cardType === "personal" ? "business" : "personal";
-                  handleModeSwitch(next);
-                },
-              }}
+              onSwitchCardType={() =>
+                handleModeSwitch(cardType === "personal" ? "business" : "personal")
+              }
             />
-
-            {/* Single-Row Scrollable 6-Theme Swatch Rail (Mobile-First Touch Friendly) */}
-            <div className="w-full max-w-md flex flex-col items-center gap-2">
-              <div className="w-full overflow-x-auto pb-1 flex items-center justify-start sm:justify-center gap-1.5 px-1">
-                {ALL_THEME_SLUGS.map(({ slug, premium }) => {
-                  const item = FALLBACK_THEME_PRESETS[slug];
-                  const active = slug === themeSlug;
-                  return (
-                    <button
-                      key={slug}
-                      type="button"
-                      onClick={() => setThemeSlug(slug)}
-                      className={`shrink-0 min-h-[36px] px-3 rounded-full border inline-flex items-center gap-1.5 text-[11px] font-medium transition cursor-pointer ${
-                        active
-                          ? "bg-slate-950 text-white border-slate-950 shadow-sm"
-                          : "bg-white/85 text-slate-800 border-black/10 hover:bg-white"
-                      }`}
-                    >
-                      <span
-                        className="w-2.5 h-2.5 rounded-full border border-black/20 shrink-0"
-                        style={{ backgroundColor: item.tokens.swatch }}
-                      />
-                      <span>{item.name}</span>
-                      {premium && (
-                        <span
-                          className={`text-[9px] uppercase font-mono-jb ${
-                            active ? "text-pink-300" : "text-pink-700"
-                          }`}
-                        >
-                          Pro
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-              <p className="t-caption opacity-65 text-center">
-                Geser atau ketuk sisi kiri/kanan kartu untuk membalik ↻
-              </p>
-            </div>
           </div>
         </div>
       </section>
