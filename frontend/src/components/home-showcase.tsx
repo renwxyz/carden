@@ -12,6 +12,11 @@ import type {
 } from "@/types/api";
 import { apiRequest } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
+import {
+  formatIDR,
+  formatPlanDuration,
+  getPlanPromoDisplay,
+} from "@/lib/pricing";
 import { FALLBACK_THEME_PRESETS, resolveTheme } from "@/components/card-3d";
 import { HERO_THEME_DECK, HeroStackedDeck } from "@/components/hero-stacked-deck";
 
@@ -127,9 +132,10 @@ const FALLBACK_PLANS: SubscriptionPlan[] = [
     id: "fallback-monthly",
     code: "premium-monthly",
     name: "Premium Bulanan",
-    description: "Tema pastel eksklusif, kuota lebih lega, & kustomisasi warna bebas.",
+    description:
+      "Harga peluncuran spesial dengan akses penuh Pastel Pack & kustomisasi warna.",
     tier: "premium",
-    price_idr: 29000,
+    price_idr: 9999,
     duration_days: 30,
     max_personal_cards: 2,
     max_business_cards: 3,
@@ -149,9 +155,9 @@ const FALLBACK_PLANS: SubscriptionPlan[] = [
     id: "fallback-yearly",
     code: "premium-yearly",
     name: "Premium Tahunan",
-    description: "Hemat hampir 30% untuk akses penuh sepanjang tahun.",
+    description: "Paling hemat — akses penuh sepanjang tahun dengan harga peluncuran.",
     tier: "premium",
-    price_idr: 249000,
+    price_idr: 89999,
     duration_days: 365,
     max_personal_cards: 2,
     max_business_cards: 3,
@@ -161,7 +167,7 @@ const FALLBACK_PLANS: SubscriptionPlan[] = [
       "Semua keunggulan Premium Bulanan selama 365 hari penuh",
       "2 Personal Cards + 3 Business Cards",
       "Akses penuh Pastel Pack & kustomisasi warna",
-      "Hemat ~Rp99.000 dibanding tagihan bulanan",
+      "Hemat ~25% ekstra dibanding paket bulanan promo",
     ],
     sort_order: 3,
     is_featured: false,
@@ -186,22 +192,6 @@ const HIGHLIGHTS = [
     desc: "Pantau kunjungan, interaksi, dan klik tautan langsung di dashboard. Pasang Cardén di layar utama ponsel untuk berbagi QR lebih cepat.",
   },
 ];
-
-function formatIDR(amount: number): string {
-  if (amount <= 0) return "Rp0";
-  return new Intl.NumberFormat("id-ID", {
-    style: "currency",
-    currency: "IDR",
-    maximumFractionDigits: 0,
-  }).format(amount);
-}
-
-function formatDuration(days: number): string {
-  if (days <= 0) return "selamanya";
-  if (days === 30) return "/ bulan";
-  if (days === 365) return "/ tahun";
-  return `/ ${days} hari`;
-}
 
 export function HomeShowcase() {
   const { me } = useAuth();
@@ -438,15 +428,17 @@ export function HomeShowcase() {
       <section id="pricing" className="w-full bg-[#F4F5F7] scroll-mt-16">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-14 sm:py-20">
           <div className="text-center max-w-xl mx-auto">
-            <span className="t-mono font-mono-jb uppercase text-zinc-500">
-              Paket &amp; Harga
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-semibold">
+              <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+              Harga Spesial Peluncuran · Diskon hingga 66%
             </span>
-            <h2 className="mt-2 text-2xl sm:text-3xl font-semibold tracking-tight text-zinc-950">
+            <h2 className="mt-3 text-2xl sm:text-3xl font-semibold tracking-tight text-zinc-950">
               Mulai gratis, naik kelas saat butuh lebih.
             </h2>
             <p className="mt-2 text-xs sm:text-sm text-zinc-600">
-              Tanpa kartu kredit untuk memulai. Begitu upgrade, seluruh tema
-              Pastel Pack dan kuota kartu tambahan langsung terbuka otomatis.
+              Tanpa kartu kredit untuk memulai. Nikmati harga promo peluncuran
+              selama periode awal untuk membuka seluruh Pastel Pack dan kuota
+              kartu tambahan.
             </p>
           </div>
 
@@ -454,6 +446,7 @@ export function HomeShowcase() {
             {plans.map((plan) => {
               const isFeatured = plan.is_featured;
               const isFree = plan.tier === "free" || plan.price_idr === 0;
+              const promo = getPlanPromoDisplay(plan);
 
               return (
                 <article
@@ -477,7 +470,7 @@ export function HomeShowcase() {
                         </span>
                       ) : (
                         <span className="t-mono font-mono-jb uppercase px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          Hemat
+                          Paling Hemat
                         </span>
                       )}
                     </div>
@@ -492,18 +485,51 @@ export function HomeShowcase() {
                       </p>
                     )}
 
-                    {/* Price */}
-                    <div className="mt-5 flex items-baseline gap-1.5">
-                      <span className="text-3xl font-bold tracking-tight">
-                        {formatIDR(plan.price_idr)}
-                      </span>
-                      <span
-                        className={`text-xs ${
-                          isFeatured ? "text-zinc-400" : "text-zinc-500"
-                        }`}
-                      >
-                        {formatDuration(plan.duration_days)}
-                      </span>
+                    {/* Price + Launch Discount Strikethrough */}
+                    <div className="mt-5">
+                      {promo.hasDiscount && promo.originalPriceIDR && (
+                        <div className="flex items-center gap-2 mb-1">
+                          <span
+                            className={`text-xs line-through font-mono-jb ${
+                              isFeatured ? "text-zinc-400" : "text-zinc-400"
+                            }`}
+                          >
+                            {formatIDR(promo.originalPriceIDR)}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                              isFeatured
+                                ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/30"
+                                : "bg-rose-50 text-rose-700 border border-rose-200"
+                            }`}
+                          >
+                            Diskon {promo.discountPercent}%
+                          </span>
+                        </div>
+                      )}
+
+                      <div className="flex items-baseline gap-1.5">
+                        <span className="text-3xl font-bold tracking-tight">
+                          {formatIDR(plan.price_idr)}
+                        </span>
+                        <span
+                          className={`text-xs ${
+                            isFeatured ? "text-zinc-400" : "text-zinc-500"
+                          }`}
+                        >
+                          {formatPlanDuration(plan.duration_days)}
+                        </span>
+                      </div>
+
+                      {promo.monthlyEquivalentIDR && (
+                        <p
+                          className={`mt-1 text-[11px] font-medium ${
+                            isFeatured ? "text-emerald-300" : "text-emerald-700"
+                          }`}
+                        >
+                          Setara {formatIDR(promo.monthlyEquivalentIDR)} / bulan
+                        </p>
+                      )}
                     </div>
 
                     {/* Explicit Quota Chips */}

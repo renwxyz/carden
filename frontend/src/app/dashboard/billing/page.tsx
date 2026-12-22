@@ -9,16 +9,12 @@ import type {
 } from "@/types/api";
 import { apiRequest, ApiError } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
+import {
+  formatIDR,
+  formatPlanDuration,
+  getPlanPromoDisplay,
+} from "@/lib/pricing";
 import { DashboardShell } from "@/components/dashboard-shell";
-
-function formatIDR(amount: number): string {
-  if (amount === 0) return "Gratis";
-  return new Intl.NumberFormat("id-ID", {
-    style: "currency",
-    currency: "IDR",
-    maximumFractionDigits: 0,
-  }).format(amount);
-}
 
 function BillingContent() {
   const { me, refreshMe } = useAuth();
@@ -251,14 +247,20 @@ function BillingContent() {
 
           {/* Available Plans (Dynamically managed by Admin FR-AD-06) */}
           <section>
-            <h2 className="text-sm font-semibold text-zinc-950 mb-4">
-              Pilihan Paket Cardén
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <h2 className="text-sm font-semibold text-zinc-950">
+                Pilihan Paket Cardén
+              </h2>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-semibold">
+                Harga Peluncuran · Diskon hingga 66%
+              </span>
+            </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {plans.map((plan) => {
                 const isCurrent =
                   overview?.entitlement.plan_code === plan.code;
                 const isFree = plan.tier === "free";
+                const promo = getPlanPromoDisplay(plan);
 
                 return (
                   <div
@@ -284,14 +286,29 @@ function BillingContent() {
                         {plan.description}
                       </p>
 
-                      <div className="mt-4 flex items-baseline gap-1">
-                        <span className="text-2xl font-bold text-zinc-950">
-                          {formatIDR(plan.price_idr)}
-                        </span>
-                        {plan.duration_days > 0 && (
-                          <span className="text-xs text-zinc-500">
-                            / {plan.duration_days} hari
+                      <div className="mt-4">
+                        {promo.hasDiscount && promo.originalPriceIDR && (
+                          <div className="flex items-center gap-2 mb-1">
+                            <span className="text-xs text-zinc-400 line-through font-mono-jb">
+                              {formatIDR(promo.originalPriceIDR)}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-semibold">
+                              Diskon {promo.discountPercent}%
+                            </span>
+                          </div>
+                        )}
+                        <div className="flex items-baseline gap-1">
+                          <span className="text-2xl font-bold text-zinc-950">
+                            {formatIDR(plan.price_idr)}
                           </span>
+                          <span className="text-xs text-zinc-500">
+                            {formatPlanDuration(plan.duration_days)}
+                          </span>
+                        </div>
+                        {promo.monthlyEquivalentIDR && (
+                          <p className="mt-1 text-[11px] font-medium text-emerald-700">
+                            Setara {formatIDR(promo.monthlyEquivalentIDR)} / bulan
+                          </p>
                         )}
                       </div>
 
