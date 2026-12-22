@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: carden-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: carden
+      POSTGRES_PASSWORD: carden_secret
+      POSTGRES_DB: carden_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - carden_pgdata:/var/lib/postgresql/data
+
+volumes:
+  carden_pgdata:

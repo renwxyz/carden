@@ -1,0 +1,1785 @@
+openapi: 3.1.0
+info:
+  title: Cardén API
+  version: 1.1.0
+  description: >
+    REST API contract for Cardén MVP v1.1 — User-as-Tenant 3D flippable digital identity SaaS
+    (Personal Portrait & Business Landscape cards, v1.1 locked themes, analytics, dynamic subscription plans,
+    payment gateway webhooks, and admin moderation).
+servers:
+  - url: http://localhost:8080
+    description: Local development server
+  - url: https://api.carden.id
+    description: Production VPS server
+
+tags:
+  - name: System
+  - name: Auth
+  - name: Users
+  - name: Themes
+  - name: Cards
+  - name: Public
+  - name: Media
+  - name: Analytics
+  - name: Subscriptions
+  - name: Webhooks
+  - name: Admin
+
+paths:
+  /healthz:
+    get:
+      tags: [System]
+      summary: Health check and PostgreSQL connectivity probe
+      responses:
+        '200':
+          description: Service and database are healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenericSuccessResponse'
+        '503':
+          description: Database unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  # ==========================================================================
+  # AUTH MODULE
+  # ==========================================================================
+  /api/v1/auth/register:
+    post:
+      tags: [Auth]
+      summary: Register a new user account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: User registered and authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponseEnvelope'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/auth/login:
+    post:
+      tags: [Auth]
+      summary: Sign in with email and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Authenticated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponseEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Rotate refresh token and issue a new access token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenRequest'
+      responses:
+        '200':
+          description: Token pair rotated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponseEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/auth/logout:
+    post:
+      tags: [Auth]
+      summary: Revoke refresh token session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenRequest'
+      responses:
+        '204':
+          description: Logged out cleanly
+
+  /api/v1/auth/forgot-password:
+    post:
+      tags: [Auth]
+      summary: Request password reset email/token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  format: email
+      responses:
+        '200':
+          description: Always returns 200 to prevent account enumeration
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenericSuccessResponse'
+
+  /api/v1/auth/reset-password:
+    post:
+      tags: [Auth]
+      summary: Reset password using one-time token and revoke active sessions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, new_password]
+              properties:
+                token:
+                  type: string
+                new_password:
+                  type: string
+                  minLength: 8
+                  maxLength: 72
+      responses:
+        '200':
+          description: Password updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenericSuccessResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  # ==========================================================================
+  # USER MODULE
+  # ==========================================================================
+  /api/v1/users/me:
+    get:
+      tags: [Users]
+      summary: Get current authenticated user profile and quota entitlement
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Current user profile with entitlement
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserMeEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    patch:
+      tags: [Users]
+      summary: Update current user profile (full_name, email)
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                full_name:
+                  type: string
+                  minLength: 2
+                  maxLength: 120
+                email:
+                  type: string
+                  format: email
+      responses:
+        '200':
+          description: Profile updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserEnvelope'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/users/me/password:
+    patch:
+      tags: [Users]
+      summary: Change current user password
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password, new_password]
+              properties:
+                current_password:
+                  type: string
+                new_password:
+                  type: string
+                  minLength: 8
+                  maxLength: 72
+      responses:
+        '200':
+          description: Password changed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenericSuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  # ==========================================================================
+  # THEME MODULE
+  # ==========================================================================
+  /api/v1/themes:
+    get:
+      tags: [Themes]
+      summary: List active theme packs and v1.1 theme presets
+      responses:
+        '200':
+          description: Theme packs with nested presets
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ThemePack'
+
+  /api/v1/themes/{slug}:
+    get:
+      tags: [Themes]
+      summary: Get an active theme preset by slug
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Theme preset found
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/ThemePreset'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ==========================================================================
+  # CARD MODULE (AUTHENTICATED STUDIO)
+  # ==========================================================================
+  /api/v1/cards:
+    get:
+      tags: [Cards]
+      summary: List cards owned by the authenticated user
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: card_type
+          in: query
+          schema:
+            type: string
+            enum: [personal, business]
+      responses:
+        '200':
+          description: User's cards with quota metadata
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Card'
+                  meta:
+                    $ref: '#/components/schemas/CardQuotaMeta'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [Cards]
+      summary: Create a Personal or Business card
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCardRequest'
+      responses:
+        '201':
+          description: Card created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CardEnvelope'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/cards/slug-availability:
+    get:
+      tags: [Cards]
+      summary: Check whether a slug is valid, non-reserved, and available globally
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: slug
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: exclude_card_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Slug availability result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: object
+                    properties:
+                      slug:
+                        type: string
+                      available:
+                        type: boolean
+                      reason:
+                        type: string
+
+  /api/v1/cards/{id}:
+    get:
+      tags: [Cards]
+      summary: Get full card details owned by current user
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathId'
+      responses:
+        '200':
+          description: Card detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CardEnvelope'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Cards]
+      summary: Update card slug, theme preset, linked business card, card_data, or theme_overrides
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCardRequest'
+      responses:
+        '200':
+          description: Card updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CardEnvelope'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    delete:
+      tags: [Cards]
+      summary: Delete a card owned by current user
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathId'
+      responses:
+        '204':
+          description: Card deleted
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/cards/{id}/publish:
+    patch:
+      tags: [Cards]
+      summary: Publish or unpublish a card owned by current user
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [is_published]
+              properties:
+                is_published:
+                  type: boolean
+      responses:
+        '200':
+          description: Publish state updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CardEnvelope'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/cards/{id}/links:
+    put:
+      tags: [Cards]
+      summary: Atomically replace and reorder featured links (max 3, max 1 primary)
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [links]
+              properties:
+                links:
+                  type: array
+                  maxItems: 3
+                  items:
+                    $ref: '#/components/schemas/CardLinkInput'
+      responses:
+        '200':
+          description: Links replaced
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CardLink'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/cards/{id}/socials:
+    put:
+      tags: [Cards]
+      summary: Atomically replace and reorder social links (max 5 unique platforms)
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [socials]
+              properties:
+                socials:
+                  type: array
+                  maxItems: 5
+                  items:
+                    $ref: '#/components/schemas/CardSocialInput'
+      responses:
+        '200':
+          description: Social links replaced
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CardSocial'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  # ==========================================================================
+  # PUBLIC CARD VIEWER & VCARD
+  # ==========================================================================
+  /api/v1/public/cards/{slug}:
+    get:
+      tags: [Public]
+      summary: Fetch a publicly published and active card by slug
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Public card payload with theme preset, links, socials, and linked card summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicCardEnvelope'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/public/cards/{slug}/vcard:
+    get:
+      tags: [Public]
+      summary: Download dynamically generated vCard 3.0 (.vcf) contact file
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: vCard 3.0 file
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+              description: attachment; filename="<slug>.vcf"
+          content:
+            text/vcard:
+              schema:
+                type: string
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ==========================================================================
+  # MEDIA MODULE
+  # ==========================================================================
+  /api/v1/media/upload:
+    post:
+      tags: [Media]
+      summary: Upload avatar, brand logo, or cover image (max 2 MB, jpeg/png/webp)
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, purpose]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                purpose:
+                  type: string
+                  enum: [avatar, brand_logo, cover]
+                card_id:
+                  type: string
+                  format: uuid
+      responses:
+        '201':
+          description: Asset uploaded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/MediaAsset'
+        '413':
+          $ref: '#/components/responses/BadRequest'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/media:
+    get:
+      tags: [Media]
+      summary: List media assets owned by current user
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Media assets list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MediaAsset'
+
+  /api/v1/media/{id}:
+    delete:
+      tags: [Media]
+      summary: Delete a media asset owned by current user
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathId'
+      responses:
+        '204':
+          description: Asset deleted
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ==========================================================================
+  # ANALYTICS MODULE
+  # ==========================================================================
+  /api/v1/public/cards/{slug}/events:
+    post:
+      tags: [Analytics, Public]
+      summary: Track a public visitor interaction event
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TrackEventRequest'
+      responses:
+        '202':
+          description: Event accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenericSuccessResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /api/v1/cards/{id}/analytics:
+    get:
+      tags: [Analytics]
+      summary: Get analytics summary for a card owned by current user
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathId'
+        - name: range
+          in: query
+          schema:
+            type: string
+            enum: [7d, 30d, 90d]
+            default: 30d
+      responses:
+        '200':
+          description: Analytics summary
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/CardAnalyticsSummary'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ==========================================================================
+  # SUBSCRIPTIONS & PAYMENT WEBHOOKS
+  # ==========================================================================
+  /api/v1/plans:
+    get:
+      tags: [Subscriptions, Public]
+      summary: List active subscription plans for the pricing page
+      responses:
+        '200':
+          description: Active subscription plans
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SubscriptionPlan'
+
+  /api/v1/subscriptions/me:
+    get:
+      tags: [Subscriptions]
+      summary: Get active subscription, effective entitlement, and recent transactions
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: User subscription status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/UserSubscriptionOverview'
+
+  /api/v1/subscriptions/checkout:
+    post:
+      tags: [Subscriptions]
+      summary: Initiate a checkout transaction for a paid subscription plan
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [plan_id]
+              properties:
+                plan_id:
+                  type: string
+                  format: uuid
+                payment_method:
+                  type: string
+                  example: qris
+      responses:
+        '201':
+          description: Checkout transaction created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/Transaction'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/subscriptions/transactions/{orderId}:
+    get:
+      tags: [Subscriptions]
+      summary: Check transaction status for current user
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Transaction detail
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/Transaction'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/webhooks/payments/{provider}:
+    post:
+      tags: [Webhooks]
+      summary: Receive verified payment gateway webhook callback (idempotent)
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [midtrans, xendit, tripay, mock]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Webhook processed idempotently
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenericSuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # ==========================================================================
+  # ADMIN PANEL (/api/v1/admin/*)
+  # ==========================================================================
+  /api/v1/admin/overview:
+    get:
+      tags: [Admin]
+      summary: Global platform metrics (FR-AD-01)
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Platform overview metrics
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/AdminOverview'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/admin/users:
+    get:
+      tags: [Admin]
+      summary: List and filter users (FR-AD-02)
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: q
+          in: query
+          schema: { type: string }
+        - name: role
+          in: query
+          schema: { type: string, enum: [user, admin] }
+        - name: plan_tier
+          in: query
+          schema: { type: string, enum: [free, premium] }
+        - name: status
+          in: query
+          schema: { type: string, enum: [active, suspended] }
+      responses:
+        '200':
+          description: Paginated users list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/User' }
+                  meta: { $ref: '#/components/schemas/PaginationMeta' }
+
+  /api/v1/admin/users/{id}:
+    get:
+      tags: [Admin]
+      summary: Inspect user details (FR-AD-02)
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathId'
+      responses:
+        '200':
+          description: User detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserEnvelope'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/admin/users/{id}/status:
+    patch:
+      tags: [Admin]
+      summary: Suspend or reactivate a user account (FR-AD-02)
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [active, suspended]
+      responses:
+        '200':
+          description: User status updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserEnvelope'
+
+  /api/v1/admin/cards:
+    get:
+      tags: [Admin]
+      summary: List all cards for moderation (FR-AD-03)
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: q
+          in: query
+          schema: { type: string }
+        - name: card_type
+          in: query
+          schema: { type: string, enum: [personal, business] }
+        - name: moderation_status
+          in: query
+          schema: { type: string, enum: [active, flagged, suspended] }
+        - name: is_published
+          in: query
+          schema: { type: boolean }
+      responses:
+        '200':
+          description: Paginated cards list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Card' }
+                  meta: { $ref: '#/components/schemas/PaginationMeta' }
+
+  /api/v1/admin/cards/{id}/moderation:
+    patch:
+      tags: [Admin]
+      summary: Moderate a card independently from user is_published state (FR-AD-03)
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [moderation_status]
+              properties:
+                moderation_status:
+                  type: string
+                  enum: [active, flagged, suspended]
+                moderation_note:
+                  type: string
+                  maxLength: 500
+      responses:
+        '200':
+          description: Card moderation updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CardEnvelope'
+
+  /api/v1/admin/themes:
+    get:
+      tags: [Admin]
+      summary: List all theme packs and presets including inactive ones (FR-AD-04)
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: All theme packs and presets
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/ThemePack' }
+
+  /api/v1/admin/themes/presets:
+    post:
+      tags: [Admin]
+      summary: Create a new theme preset (FR-AD-04)
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertThemePresetRequest'
+      responses:
+        '201':
+          description: Theme preset created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/ThemePreset' }
+
+  /api/v1/admin/themes/presets/{id}:
+    patch:
+      tags: [Admin]
+      summary: Update or toggle a theme preset (FR-AD-04)
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertThemePresetRequest'
+      responses:
+        '200':
+          description: Theme preset updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/ThemePreset' }
+
+  /api/v1/admin/subscriptions:
+    get:
+      tags: [Admin]
+      summary: Monitor user subscriptions (FR-AD-05)
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: status
+          in: query
+          schema: { type: string, enum: [active, past_due, expired, canceled] }
+        - name: plan_tier
+          in: query
+          schema: { type: string, enum: [free, premium] }
+      responses:
+        '200':
+          description: Paginated subscriptions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Subscription' }
+                  meta: { $ref: '#/components/schemas/PaginationMeta' }
+
+  /api/v1/admin/transactions:
+    get:
+      tags: [Admin]
+      summary: Monitor payment transactions (FR-AD-05)
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: status
+          in: query
+          schema: { type: string, enum: [pending, paid, failed, expired, refunded] }
+        - name: provider
+          in: query
+          schema: { type: string, enum: [midtrans, xendit, tripay, mock] }
+      responses:
+        '200':
+          description: Paginated transactions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Transaction' }
+                  meta: { $ref: '#/components/schemas/PaginationMeta' }
+
+  /api/v1/admin/plans:
+    get:
+      tags: [Admin]
+      summary: List all subscription plans including inactive ones (FR-AD-06)
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: All subscription plans
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/SubscriptionPlan' }
+    post:
+      tags: [Admin]
+      summary: Create a customizable subscription plan (FR-AD-06)
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSubscriptionPlanRequest'
+      responses:
+        '201':
+          description: Subscription plan created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/SubscriptionPlan' }
+
+  /api/v1/admin/plans/{id}:
+    patch:
+      tags: [Admin]
+      summary: Update subscription plan pricing, quotas, entitlements, or status (FR-AD-06)
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateSubscriptionPlanRequest'
+      responses:
+        '200':
+          description: Subscription plan updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/SubscriptionPlan' }
+
+# ============================================================================
+# COMPONENTS
+# ============================================================================
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    UUIDPathId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    Page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+
+  responses:
+    BadRequest:
+      description: Bad request
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Unauthorized:
+      description: Authentication failed
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Forbidden:
+      description: Forbidden, tier required, or quota exceeded
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Conflict:
+      description: Resource conflict (e.g. duplicate email or slug taken)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    ValidationError:
+      description: Validation failed
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    RateLimited:
+      description: Too many requests
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [success, error]
+      properties:
+        success:
+          type: boolean
+          enum: [false]
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details:
+              type: object
+              additionalProperties: true
+
+    GenericSuccessResponse:
+      type: object
+      required: [success]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          type: object
+          additionalProperties: true
+
+    PaginationMeta:
+      type: object
+      properties:
+        page: { type: integer }
+        limit: { type: integer }
+        total: { type: integer }
+        total_pages: { type: integer }
+
+    CardQuotaMeta:
+      type: object
+      properties:
+        plan_code: { type: string }
+        plan_tier: { type: string, enum: [free, premium] }
+        used_personal_cards: { type: integer }
+        max_personal_cards: { type: integer }
+        used_business_cards: { type: integer }
+        max_business_cards: { type: integer }
+
+    RegisterRequest:
+      type: object
+      required: [full_name, email, password]
+      properties:
+        full_name: { type: string, minLength: 2, maxLength: 120 }
+        email: { type: string, format: email }
+        password: { type: string, minLength: 8, maxLength: 72 }
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string }
+
+    RefreshTokenRequest:
+      type: object
+      required: [refresh_token]
+      properties:
+        refresh_token: { type: string }
+
+    User:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        full_name: { type: string }
+        role: { type: string, enum: [user, admin] }
+        plan_tier: { type: string, enum: [free, premium] }
+        status: { type: string, enum: [active, suspended] }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    UserEnvelope:
+      type: object
+      properties:
+        success: { type: boolean }
+        data: { $ref: '#/components/schemas/User' }
+
+    Entitlement:
+      type: object
+      properties:
+        plan_code: { type: string }
+        plan_name: { type: string }
+        plan_tier: { type: string, enum: [free, premium] }
+        max_personal_cards: { type: integer }
+        max_business_cards: { type: integer }
+        allow_pastel_pack: { type: boolean }
+        allow_theme_overrides: { type: boolean }
+
+    UserMeEnvelope:
+      type: object
+      properties:
+        success: { type: boolean }
+        data:
+          type: object
+          properties:
+            user: { $ref: '#/components/schemas/User' }
+            entitlement: { $ref: '#/components/schemas/Entitlement' }
+            usage:
+              type: object
+              properties:
+                personal_cards: { type: integer }
+                business_cards: { type: integer }
+
+    AuthResponseEnvelope:
+      type: object
+      properties:
+        success: { type: boolean }
+        data:
+          type: object
+          properties:
+            user: { $ref: '#/components/schemas/User' }
+            access_token: { type: string }
+            refresh_token: { type: string }
+            expires_in: { type: integer, description: Access token lifetime in seconds }
+
+    ThemePreset:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        pack_id: { type: string, format: uuid }
+        slug: { type: string }
+        name: { type: string }
+        tier_label: { type: string }
+        font_display: { type: string }
+        font_body: { type: string }
+        font_meta: { type: string }
+        icon_set: { type: string, enum: [geo, strawberry, matcha, lavender] }
+        card_radius_px: { type: integer }
+        inner_radius_px: { type: integer }
+        tokens:
+          type: object
+          additionalProperties: true
+        sort_order: { type: integer }
+        is_active: { type: boolean }
+
+    ThemePack:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        slug: { type: string }
+        name: { type: string }
+        tier_required: { type: string, enum: [free, premium] }
+        sort_order: { type: integer }
+        is_active: { type: boolean }
+        presets:
+          type: array
+          items: { $ref: '#/components/schemas/ThemePreset' }
+
+    UpsertThemePresetRequest:
+      type: object
+      properties:
+        pack_id: { type: string, format: uuid }
+        slug: { type: string }
+        name: { type: string }
+        tier_label: { type: string }
+        font_display: { type: string }
+        font_body: { type: string }
+        font_meta: { type: string }
+        icon_set: { type: string, enum: [geo, strawberry, matcha, lavender] }
+        card_radius_px: { type: integer, minimum: 0 }
+        inner_radius_px: { type: integer, minimum: 0 }
+        tokens:
+          type: object
+          additionalProperties: true
+        sort_order: { type: integer }
+        is_active: { type: boolean }
+
+    CardLinkInput:
+      type: object
+      required: [title, url]
+      properties:
+        kind: { type: string, enum: [portfolio, calendar, book, download, custom], default: custom }
+        title: { type: string, maxLength: 100 }
+        subtitle: { type: string, maxLength: 140 }
+        url: { type: string, description: Must satisfy safeurl (http/https/mailto/tel) }
+        is_primary: { type: boolean, default: false }
+        sort_order: { type: integer, default: 0 }
+
+    CardLink:
+      allOf:
+        - $ref: '#/components/schemas/CardLinkInput'
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
+            card_id: { type: string, format: uuid }
+
+    CardSocialInput:
+      type: object
+      required: [platform, handle_or_url]
+      properties:
+        platform:
+          type: string
+          enum: [instagram, tiktok, linkedin, youtube, email, x, github, whatsapp]
+        handle_or_url: { type: string }
+        sort_order: { type: integer, default: 0 }
+
+    CardSocial:
+      allOf:
+        - $ref: '#/components/schemas/CardSocialInput'
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
+            card_id: { type: string, format: uuid }
+
+    Card:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        theme_preset_id: { type: string, format: uuid }
+        linked_card_id: { type: [string, 'null'], format: uuid }
+        card_type: { type: string, enum: [personal, business] }
+        layout_preset: { type: string, enum: [balanced-banner, left-rail-split] }
+        slug: { type: string }
+        is_published: { type: boolean }
+        moderation_status: { type: string, enum: [active, flagged, suspended] }
+        moderation_note: { type: [string, 'null'] }
+        card_data: { type: object, additionalProperties: true }
+        theme_overrides: { type: object, additionalProperties: true }
+        theme_preset: { $ref: '#/components/schemas/ThemePreset' }
+        links:
+          type: array
+          items: { $ref: '#/components/schemas/CardLink' }
+        socials:
+          type: array
+          items: { $ref: '#/components/schemas/CardSocial' }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    CardEnvelope:
+      type: object
+      properties:
+        success: { type: boolean }
+        data: { $ref: '#/components/schemas/Card' }
+
+    PublicCardEnvelope:
+      type: object
+      properties:
+        success: { type: boolean }
+        data:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            card_type: { type: string, enum: [personal, business] }
+            layout_preset: { type: string, enum: [balanced-banner, left-rail-split] }
+            slug: { type: string }
+            card_data: { type: object, additionalProperties: true }
+            theme_overrides: { type: object, additionalProperties: true }
+            theme_preset: { $ref: '#/components/schemas/ThemePreset' }
+            links:
+              type: array
+              items: { $ref: '#/components/schemas/CardLink' }
+            socials:
+              type: array
+              items: { $ref: '#/components/schemas/CardSocial' }
+            linked_card:
+              type: [object, 'null']
+              properties:
+                slug: { type: string }
+                card_type: { type: string }
+                display_name: { type: string }
+
+    CreateCardRequest:
+      type: object
+      required: [card_type, slug, theme_preset_id]
+      properties:
+        card_type: { type: string, enum: [personal, business] }
+        slug: { type: string, minLength: 3, maxLength: 64 }
+        theme_preset_id: { type: string, format: uuid }
+        linked_card_id: { type: [string, 'null'], format: uuid }
+        card_data: { type: object, additionalProperties: true }
+        theme_overrides: { type: object, additionalProperties: true }
+
+    UpdateCardRequest:
+      type: object
+      properties:
+        slug: { type: string, minLength: 3, maxLength: 64 }
+        theme_preset_id: { type: string, format: uuid }
+        linked_card_id: { type: [string, 'null'], format: uuid }
+        card_data: { type: object, additionalProperties: true }
+        theme_overrides: { type: object, additionalProperties: true }
+
+    MediaAsset:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        card_id: { type: [string, 'null'], format: uuid }
+        purpose: { type: string, enum: [avatar, brand_logo, cover] }
+        public_url: { type: string, format: uri }
+        mime_type: { type: string }
+        size_bytes: { type: integer }
+        created_at: { type: string, format: date-time }
+
+    TrackEventRequest:
+      type: object
+      required: [event_type]
+      properties:
+        event_type:
+          type: string
+          enum: [view, flip, link_click, social_click, qr_scan, vcf_download, switch_card]
+        target_id: { type: [string, 'null'], format: uuid }
+        referrer_host: { type: string, maxLength: 255 }
+        device_type: { type: string, enum: [mobile, desktop, tablet, unknown], default: unknown }
+        metadata: { type: object, additionalProperties: true }
+
+    CardAnalyticsSummary:
+      type: object
+      properties:
+        card_id: { type: string, format: uuid }
+        range: { type: string }
+        totals:
+          type: object
+          additionalProperties: { type: integer }
+        daily:
+          type: array
+          items:
+            type: object
+            properties:
+              date: { type: string, format: date }
+              views: { type: integer }
+              interactions: { type: integer }
+        top_targets:
+          type: array
+          items:
+            type: object
+            properties:
+              target_id: { type: string, format: uuid }
+              event_type: { type: string }
+              clicks: { type: integer }
+        devices:
+          type: object
+          additionalProperties: { type: integer }
+        top_referrers:
+          type: array
+          items:
+            type: object
+            properties:
+              host: { type: string }
+              count: { type: integer }
+
+    SubscriptionPlan:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        description: { type: string }
+        tier: { type: string, enum: [free, premium] }
+        price_idr: { type: integer, format: int64 }
+        duration_days: { type: integer }
+        max_personal_cards: { type: integer }
+        max_business_cards: { type: integer }
+        allow_pastel_pack: { type: boolean }
+        allow_theme_overrides: { type: boolean }
+        features:
+          type: array
+          items: { type: string }
+        sort_order: { type: integer }
+        is_featured: { type: boolean }
+        is_active: { type: boolean }
+
+    CreateSubscriptionPlanRequest:
+      type: object
+      required: [code, name, tier, price_idr, duration_days, max_personal_cards, max_business_cards]
+      properties:
+        code: { type: string, minLength: 2, maxLength: 50 }
+        name: { type: string, minLength: 2, maxLength: 100 }
+        description: { type: string }
+        tier: { type: string, enum: [free, premium] }
+        price_idr: { type: integer, format: int64, minimum: 0 }
+        duration_days: { type: integer, minimum: 0 }
+        max_personal_cards: { type: integer, minimum: 0 }
+        max_business_cards: { type: integer, minimum: 0 }
+        allow_pastel_pack: { type: boolean, default: false }
+        allow_theme_overrides: { type: boolean, default: false }
+        features:
+          type: array
+          items: { type: string }
+        sort_order: { type: integer, default: 0 }
+        is_featured: { type: boolean, default: false }
+        is_active: { type: boolean, default: true }
+
+    UpdateSubscriptionPlanRequest:
+      type: object
+      properties:
+        name: { type: string, minLength: 2, maxLength: 100 }
+        description: { type: string }
+        price_idr: { type: integer, format: int64, minimum: 0 }
+        duration_days: { type: integer, minimum: 0 }
+        max_personal_cards: { type: integer, minimum: 0 }
+        max_business_cards: { type: integer, minimum: 0 }
+        allow_pastel_pack: { type: boolean }
+        allow_theme_overrides: { type: boolean }
+        features:
+          type: array
+          items: { type: string }
+        sort_order: { type: integer }
+        is_featured: { type: boolean }
+        is_active: { type: boolean }
+
+    Subscription:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        plan_id: { type: string, format: uuid }
+        plan_tier: { type: string, enum: [free, premium] }
+        status: { type: string, enum: [active, past_due, expired, canceled] }
+        current_period_start: { type: string, format: date-time }
+        current_period_end: { type: string, format: date-time }
+
+    Transaction:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        plan_id: { type: string, format: uuid }
+        subscription_id: { type: [string, 'null'], format: uuid }
+        order_id: { type: string }
+        provider: { type: string, enum: [midtrans, xendit, tripay, mock] }
+        provider_ref: { type: [string, 'null'] }
+        payment_method: { type: [string, 'null'] }
+        plan_tier: { type: string }
+        duration_days: { type: integer }
+        amount_idr: { type: integer, format: int64 }
+        status: { type: string, enum: [pending, paid, failed, expired, refunded] }
+        checkout_url: { type: [string, 'null'] }
+        snap_token: { type: [string, 'null'] }
+        paid_at: { type: [string, 'null'], format: date-time }
+        expired_at: { type: [string, 'null'], format: date-time }
+        created_at: { type: string, format: date-time }
+
+    UserSubscriptionOverview:
+      type: object
+      properties:
+        active_subscription: { $ref: '#/components/schemas/Subscription' }
+        entitlement: { $ref: '#/components/schemas/Entitlement' }
+        recent_transactions:
+          type: array
+          items: { $ref: '#/components/schemas/Transaction' }
+
+    AdminOverview:
+      type: object
+      properties:
+        total_users: { type: integer }
+        active_users: { type: integer }
+        suspended_users: { type: integer }
+        free_users: { type: integer }
+        premium_users: { type: integer }
+        total_cards: { type: integer }
+        personal_cards: { type: integer }
+        business_cards: { type: integer }
+        published_cards: { type: integer }
+        events_last_30d: { type: integer }
+        total_revenue_idr: { type: integer, format: int64 }

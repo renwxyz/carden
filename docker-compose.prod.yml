@@ -1,0 +1,106 @@
+# Production VPS Docker Compose stack for Cardén (tuned for 2 vCPU / 2 GB RAM + 2 GB Swap)
+# Usage:
+#   1. Copy .env.prod.example -> .env.prod and set POSTGRES_PASSWORD + your domains
+#   2. Copy backend/.env.example -> backend/.env and configure production secrets
+#   3. Run: docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --build
+#   4. Configure Caddy (/etc/caddy/Caddyfile) from deploy/Caddyfile.example
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: carden-postgres-prod
+    restart: unless-stopped
+    command: >
+      postgres
+      -c shared_buffers=256MB
+      -c effective_cache_size=768MB
+      -c work_mem=4MB
+      -c maintenance_work_mem=64MB
+      -c max_connections=60
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-carden}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.prod}
+      POSTGRES_DB: ${POSTGRES_DB:-carden_db}
+    volumes:
+      - carden_pgdata_prod:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-carden} -d ${POSTGRES_DB:-carden_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - carden_net
+
+  migrate:
+    image: migrate/migrate:v4.18.2
+    container_name: carden-migrate-prod
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./backend/migrations:/migrations:ro
+    command:
+      [
+        "-path",
+        "/migrations",
+        "-database",
+        "postgres://${POSTGRES_USER:-carden}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-carden_db}?sslmode=disable",
+        "up",
+      ]
+    restart: "no"
+    networks:
+      - carden_net
+
+  backend:
+    image: ${BACKEND_IMAGE:-carden-backend:local}
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: carden-api-prod
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    env_file:
+      - ./backend/.env
+    environment:
+      APP_PORT: 8080
+      DATABASE_URL: postgres://${POSTGRES_USER:-carden}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-carden_db}?sslmode=disable
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - carden_uploads_prod:/app/uploads
+    networks:
+      - carden_net
+
+  frontend:
+    image: ${FRONTEND_IMAGE:-carden-frontend:local}
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-https://api.carden.id}
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-https://carden.id}
+    container_name: carden-web-prod
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      NODE_OPTIONS: "--max-old-space-size=384"
+      API_INTERNAL_URL: http://backend:8080
+      NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-https://api.carden.id}
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-https://carden.id}
+    ports:
+      - "127.0.0.1:3000:3000"
+    networks:
+      - carden_net
+
+volumes:
+  carden_pgdata_prod:
+  carden_uploads_prod:
+
+networks:
+  carden_net:
+    driver: bridge

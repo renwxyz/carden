@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cardén — Wireframe 3D Solid Modular Card</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* Typography wireframe bersih */
+    body {
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    /* Pola grid tipis khas wireframe untuk BackgroundCanvas */
+    .wireframe-canvas {
+      background-color: #f4f4f5;
+      background-image:
+        linear-gradient(to right, #e4e4e7 1px, transparent 1px),
+        linear-gradient(to bottom, #e4e4e7 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    /* 3D Perspective Container */
+    .scene {
+      perspective: 1200px;
+    }
+
+    /* Card 3D Prism */
+    .card-3d {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1.586 / 1;
+      transform-style: preserve-3d;
+      transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .card-3d.is-dragging {
+      cursor: grabbing;
+      transition: none;
+    }
+
+    /* Wajah Depan & Belakang */
+    .card-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: 16px;
+      background-color: #ffffff;
+      border: 2px solid #18181b;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.9),
+        inset 0 -2px 0 rgba(0, 0, 0, 0.08);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 16px;
+      overflow: hidden;
+    }
+
+    .card-face-front {
+      transform: translateZ(4px);
+    }
+
+    .card-face-back {
+      transform: rotateY(180deg) translateZ(4px);
+    }
+
+    /* Lapisan ketebalan solid tanpa celah */
+    .card-slice {
+      position: absolute;
+      inset: 0;
+      border-radius: 16px;
+      background-color: #27272a;
+      pointer-events: none;
+    }
+
+    /* Container segmen dinding 3D untuk perimeter border-radius */
+    #card-edges-container {
+      position: absolute;
+      inset: 0;
+      transform-style: preserve-3d;
+      pointer-events: none;
+    }
+
+    /* Segmen dinding tepi 3D (lurus + lengkungan sudut) */
+    .card-edge-seg {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      background-color: #27272a;
+      pointer-events: none;
+      backface-visibility: visible;
+    }
+
+    /* Box wireframe untuk modul */
+    .wf-module {
+      border: 1.5px dashed #71717a;
+      border-radius: 8px;
+      padding: 8px 10px;
+      background-color: #fafafa;
+    }
+  </style>
+</head>
+<body class="wireframe-canvas min-h-[100dvh] text-zinc-900 flex flex-col">
+
+  <!-- BackgroundCanvas Label (Wireframe Debug Header) -->
+  <header class="w-full px-4 py-3 flex items-center justify-between border-b border-zinc-300 bg-white/80">
+    <div class="flex items-center gap-2">
+      <span class="inline-block w-2.5 h-2.5 rounded-full bg-zinc-900"></span>
+      <span class="text-xs font-mono uppercase tracking-wider text-zinc-600">BackgroundCanvas</span>
+    </div>
+    <span id="face-indicator" class="text-xs font-mono px-2 py-1 border border-zinc-400 rounded bg-zinc-100">
+      side: front
+    </span>
+  </header>
+
+  <!-- Main Stage -->
+  <main class="flex-1 flex flex-col items-center justify-center px-4 py-8 gap-6 w-full max-w-md mx-auto">
+
+    <!-- CardContainer (3D Perspective) -->
+    <div class="scene w-full" aria-label="3D Flippable Card Container">
+      <div id="card-3d" class="card-3d" role="button" tabindex="0" aria-pressed="false" title="Ketuk untuk membalik kartu">
+
+        <!-- Front Face: Modular Slots -->
+        <section id="card-front" class="card-face card-face-front" aria-label="Front Face">
+          <!-- Module: header_brand -->
+          <div class="wf-module flex items-center justify-between py-1.5">
+            <span class="text-[10px] font-mono text-zinc-500">[header_brand]</span>
+            <span class="text-[10px] font-mono px-1.5 py-0.5 border border-zinc-400 rounded text-zinc-700">↻ Flip</span>
+          </div>
+
+          <!-- Module: identity -->
+          <div class="wf-module flex items-center gap-3 my-2 flex-1">
+            <div class="w-12 h-12 rounded-full border-2 border-zinc-400 bg-zinc-200 flex items-center justify-center shrink-0 text-[10px] font-mono text-zinc-500">
+              AVT
+            </div>
+            <div class="min-w-0">
+              <div class="text-[10px] font-mono text-zinc-400">[identity]</div>
+              <h1 class="text-base font-bold leading-tight truncate">Rendhi</h1>
+              <p class="text-xs text-zinc-600 truncate">Backend &amp; Distributed Systems</p>
+              <p class="text-[11px] text-zinc-500 truncate">Cardén</p>
+            </div>
+          </div>
+
+          <!-- Module: meta_footer -->
+          <div class="wf-module flex items-center justify-between py-1">
+            <span class="text-[10px] font-mono text-zinc-500">[meta_footer]</span>
+            <span class="text-[11px] font-medium text-zinc-700">Purwokerto, ID</span>
+          </div>
+        </section>
+
+        <!-- Solid Thickness Slices (di-generate oleh JS) -->
+        <div id="card-slices-container"></div>
+
+        <!-- Solid 3D Perimeter Walls termasuk lengkungan border-radius (di-generate oleh JS) -->
+        <div id="card-edges-container" aria-hidden="true"></div>
+
+        <!-- Back Face: Modular Slots -->
+        <section id="card-back" class="card-face card-face-back" aria-label="Back Face">
+          <div class="flex items-stretch gap-3 flex-1 min-h-0">
+            <!-- Module: qr_block -->
+            <div class="wf-module w-[40%] flex flex-col items-center justify-center gap-1.5">
+              <span class="text-[10px] font-mono text-zinc-500">[qr_block]</span>
+              <div class="w-16 h-16 border-2 border-zinc-800 rounded bg-white p-1 flex items-center justify-center">
+                <!-- Simple Wireframe QR SVG -->
+                <svg viewBox="0 0 24 24" class="w-full h-full text-zinc-900" fill="currentColor" aria-hidden="true">
+                  <path d="M3 3h7v7H3V3zm2 2v3h3V5H5zm9-2h7v7h-7V3zm2 2v3h3V5h-3zM3 14h7v7H3v-7zm2 2v3h3v-3H5zm9-2h2v2h-2v-2zm3 0h4v2h-2v2h-2v-4zm-3 4h2v3h-2v-3zm3 1h2v2h-2v-2zm2-1h2v3h-2v-3z"/>
+                </svg>
+              </div>
+              <span class="text-[9px] font-mono text-zinc-500 truncate max-w-full">/rendhi</span>
+            </div>
+
+            <!-- Right Column: contact_quick + social_links -->
+            <div class="flex-1 flex flex-col gap-2 min-w-0">
+              <!-- Module: contact_quick -->
+              <div class="wf-module flex-1 flex flex-col justify-center gap-0.5">
+                <span class="text-[10px] font-mono text-zinc-500">[contact_quick]</span>
+                <p class="text-[11px] truncate">✉ rendhi@example.com</p>
+                <p class="text-[11px] truncate">☎ +62 812-3456-7890</p>
+                <p class="text-[11px] truncate">🌐 example.com</p>
+              </div>
+
+              <!-- Module: social_links -->
+              <div class="wf-module flex flex-col gap-1">
+                <span class="text-[10px] font-mono text-zinc-500">[social_links]</span>
+                <div class="flex flex-wrap gap-1">
+                  <span class="text-[10px] font-mono px-1.5 py-0.5 border border-zinc-400 rounded bg-white">GitHub</span>
+                  <span class="text-[10px] font-mono px-1.5 py-0.5 border border-zinc-400 rounded bg-white">LinkedIn</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-2 pt-1 border-t border-dashed border-zinc-300 flex items-center justify-between text-[10px] font-mono text-zinc-500">
+            <span>back_face</span>
+            <span>↻ Tap to Flip</span>
+          </div>
+        </section>
+
+      </div>
+    </div>
+
+    <!-- Action Bar (Di luar CardContainer agar tidak ikut berputar) -->
+    <div class="w-full flex items-center justify-center gap-2">
+      <button id="btn-flip" type="button" class="flex-1 py-2.5 px-3 text-xs font-mono font-semibold border-2 border-zinc-900 bg-white rounded-lg shadow-[2px_2px_0_#18181b] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition">
+        Flip Card
+      </button>
+      <button id="btn-vcard" type="button" class="flex-1 py-2.5 px-3 text-xs font-mono font-semibold border-2 border-zinc-900 bg-zinc-900 text-white rounded-lg shadow-[2px_2px_0_#71717a] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition">
+        Save .vcf
+      </button>
+    </div>
+
+    <!-- Kontrol Wireframe Sederhana untuk Uji Ketebalan -->
+    <div class="w-full border border-zinc-300 rounded-lg bg-white/90 p-3 flex flex-col gap-2">
+      <div class="flex items-center justify-between">
+        <label for="thickness-range" class="text-[11px] font-mono text-zinc-600">material.thickness_px</label>
+        <span id="thickness-val" class="text-[11px] font-mono font-bold">8px</span>
+      </div>
+      <input id="thickness-range" type="range" min="2" max="16" step="2" value="8" class="w-full accent-zinc-900">
+      <p id="toast-msg" class="text-[11px] font-mono text-zinc-500 min-h-[16px] text-center">
+        Drag/grab kartu untuk memutar bebas, atau klik untuk flip.
+      </p>
+    </div>
+
+  </main>
+
+  <script>
+    const cardEl = document.getElementById('card-3d');
+    const frontEl = document.getElementById('card-front');
+    const backEl = document.getElementById('card-back');
+    const slicesContainer = document.getElementById('card-slices-container');
+    const edgesContainer = document.getElementById('card-edges-container');
+    const faceIndicator = document.getElementById('face-indicator');
+    const btnFlip = document.getElementById('btn-flip');
+    const btnVcard = document.getElementById('btn-vcard');
+    const thicknessRange = document.getElementById('thickness-range');
+    const thicknessVal = document.getElementById('thickness-val');
+    const toastMsg = document.getElementById('toast-msg');
+
+    // State rotasi 3D bebas
+    let rotX = 0;
+    let rotY = 0;
+    let isDragging = false;
+    let hasMoved = false;
+    let startX = 0;
+    let startY = 0;
+    let startRotX = 0;
+    let startRotY = 0;
+
+    /**
+     * Membuat satu segmen dinding tepi 3D yang diposisikan relatif terhadap pusat kartu.
+     * Digunakan untuk membangun 4 sisi lurus dan 4 lengkungan sudut border-radius.
+     */
+    function createEdgeSegment(x, y, width, height, rotZDeg, color) {
+      const seg = document.createElement('div');
+      seg.className = 'card-edge-seg';
+      seg.style.width = `${width}px`;
+      seg.style.height = `${height}px`;
+      seg.style.backgroundColor = color;
+      // Geser ke titik (x, y), putar mengikuti arah tangen, lalu tegakkan 90deg terhadap bidang kartu
+      seg.style.transform = `translate(-50%, -50%) translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) rotateZ(${rotZDeg.toFixed(2)}deg) rotateX(90deg)`;
+      return seg;
+    }
+
+    /**
+     * Merender lapisan Z-slices padat + perimeter dinding 3D lengkap (termasuk lengkungan sudut)
+     * agar ketebalan pada area border-radius benar-benar tertutup rapat dan tampak solid.
+     */
+    function renderThickness(thicknessPx) {
+      const half = thicknessPx / 2;
+      const cardRect = cardEl.getBoundingClientRect();
+      const w = cardRect.width;
+      const h = cardRect.height;
+      const halfW = w / 2;
+      const halfH = h / 2;
+      const radius = 16; // Sesuai border-radius: 16px pada .card-face
+      const straightW = Math.max(0, w - radius * 2);
+      const straightH = Math.max(0, h - radius * 2);
+
+      frontEl.style.transform = `translateZ(${half}px)`;
+      backEl.style.transform = `rotateY(180deg) translateZ(${half}px)`;
+
+      // Bangun 4 sisi lurus + 4 sudut melengkung
+      edgesContainer.innerHTML = '';
+
+      // 4 sisi lurus (top, bottom, left, right)
+      edgesContainer.appendChild(createEdgeSegment(0, -halfH, straightW, thicknessPx, 0, '#3f3f46'));
+      edgesContainer.appendChild(createEdgeSegment(0, halfH, straightW, thicknessPx, 0, '#18181b'));
+      edgesContainer.appendChild(createEdgeSegment(-halfW, 0, straightH, thicknessPx, 90, '#27272a'));
+      edgesContainer.appendChild(createEdgeSegment(halfW, 0, straightH, thicknessPx, -90, '#27272a'));
+
+      // 4 sudut border-radius yang dipecah menjadi segmen-segmen kecil
+      const cornerSteps = 10;
+      const dTheta = (Math.PI / 2) / cornerSteps;
+      // Lebar chord sedikit dilebihkan (+0.7px) agar tidak ada celah hairline antar segmen
+      const segLen = 2 * radius * Math.sin(dTheta / 2) + 0.7;
+
+      const corners = [
+        { cx: halfW - radius, cy: -halfH + radius, startAngle: -Math.PI / 2, shade: '#3a3a40' }, // top-right
+        { cx: halfW - radius, cy: halfH - radius, startAngle: 0, shade: '#222226' },             // bottom-right
+        { cx: -halfW + radius, cy: halfH - radius, startAngle: Math.PI / 2, shade: '#1c1c20' },  // bottom-left
+        { cx: -halfW + radius, cy: -halfH + radius, startAngle: Math.PI, shade: '#34343a' }      // top-left
+      ];
+
+      corners.forEach(({ cx, cy, startAngle, shade }) => {
+        for (let i = 0; i < cornerSteps; i++) {
+          const theta = startAngle + (i + 0.5) * dTheta;
+          const x = cx + radius * Math.cos(theta);
+          const y = cy + radius * Math.sin(theta);
+          const tangentDeg = (theta + Math.PI / 2) * (180 / Math.PI);
+          edgesContainer.appendChild(createEdgeSegment(x, y, segLen, thicknessPx, tangentDeg, shade));
+        }
+      });
+
+      // Z-slices bagian dalam sebagai pengisi cadangan
+      const step = 1.2;
+      const sliceCount = Math.ceil(thicknessPx / step);
+
+      slicesContainer.innerHTML = '';
+      for (let i = 1; i < sliceCount; i++) {
+        const z = -half + (i * thicknessPx) / sliceCount;
+        const slice = document.createElement('div');
+        slice.className = 'card-slice';
+        slice.setAttribute('aria-hidden', 'true');
+        slice.style.transform = `translateZ(${z.toFixed(2)}px)`;
+        slicesContainer.appendChild(slice);
+      }
+
+      thicknessVal.textContent = `${thicknessPx}px`;
+    }
+
+    /**
+     * Menerapkan transform rotasi 3D ke kartu dan memperbarui indikator sisi.
+     */
+    function applyRotation() {
+      cardEl.style.transform = `rotateX(${rotX.toFixed(1)}deg) rotateY(${rotY.toFixed(1)}deg)`;
+      const normY = ((rotY % 360) + 360) % 360;
+      const isBack = normY > 90 && normY < 270;
+      cardEl.setAttribute('aria-pressed', String(isBack));
+      faceIndicator.textContent = isBack ? 'side: back' : 'side: front';
+    }
+
+    /**
+     * Flip cepat 180 derajat ke sisi berlawanan dengan meratakan rotX.
+     */
+    function toggleFlip() {
+      const normY = ((rotY % 360) + 360) % 360;
+      const isBack = normY > 90 && normY < 270;
+      const baseTurn = Math.round(rotY / 360) * 360;
+      rotY = isBack ? baseTurn : baseTurn + 180;
+      rotX = 0;
+      cardEl.classList.remove('is-dragging');
+      applyRotation();
+    }
+
+    /**
+     * Mengembalikan kartu secara halus ke posisi default (rotX = 0)
+     * relatif terhadap sisi terdekat (front: 0°, back: 180°).
+     */
+    function snapToNearestFace() {
+      rotY = Math.round(rotY / 180) * 180;
+      rotX = 0;
+      applyRotation();
+    }
+
+    // Pointer events untuk grab & drag 3D (mendukung mouse dan touch)
+    cardEl.addEventListener('pointerdown', (e) => {
+      isDragging = true;
+      hasMoved = false;
+      startX = e.clientX;
+      startY = e.clientY;
+      startRotX = rotX;
+      startRotY = rotY;
+      cardEl.classList.add('is-dragging');
+      cardEl.setPointerCapture(e.pointerId);
+    });
+
+    cardEl.addEventListener('pointermove', (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+
+      if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
+        hasMoved = true;
+      }
+
+      // Sensitivitas putaran mengikuti pergerakan cursor
+      rotY = startRotY + dx * 0.65;
+      rotX = Math.max(-75, Math.min(75, startRotX - dy * 0.65));
+      applyRotation();
+    });
+
+    function endDrag(e) {
+      if (!isDragging) return;
+      isDragging = false;
+      cardEl.classList.remove('is-dragging');
+      if (cardEl.hasPointerCapture(e.pointerId)) {
+        cardEl.releasePointerCapture(e.pointerId);
+      }
+
+      // Jika hanya tap/klik tanpa menggeser, lakukan flip otomatis
+      if (!hasMoved) {
+        toggleFlip();
+      } else {
+        // Setelah dilepas, snap kembali ke posisi default front/back terdekat
+        snapToNearestFace();
+      }
+    }
+
+    cardEl.addEventListener('pointerup', endDrag);
+    cardEl.addEventListener('pointercancel', endDrag);
+
+    cardEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        toggleFlip();
+      }
+    });
+
+    btnFlip.addEventListener('click', toggleFlip);
+
+    btnVcard.addEventListener('click', () => {
+      toastMsg.textContent = 'Simulasi: memicu GET /api/v1/cards/rendhi/vcard';
+      setTimeout(() => {
+        toastMsg.textContent = 'Drag/grab kartu untuk memutar bebas, atau klik untuk flip.';
+      }, 2500);
+    });
+
+    thicknessRange.addEventListener('input', (e) => {
+      renderThickness(Number(e.target.value));
+    });
+
+    window.addEventListener('resize', () => {
+      renderThickness(Number(thicknessRange.value));
+    });
+
+    // Inisialisasi awal
+    renderThickness(Number(thicknessRange.value));
+    applyRotation();
+  </script>
+</body>
+</html>

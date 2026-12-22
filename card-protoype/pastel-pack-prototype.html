@@ -1,0 +1,1005 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cardén — Interactive Pastel Pack Prototype</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,400&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            jakarta: ['"Plus Jakarta Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+            quicksand: ['Quicksand', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+            fraunces: ['Fraunces', 'Georgia', 'serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+
+    body {
+      background-color: var(--canvas-bg, #FDF6F8);
+      background-image: radial-gradient(var(--canvas-dot, rgba(190, 75, 118, 0.10)) 1px, transparent 1px);
+      background-size: 22px 22px;
+      color: var(--page-ink, #3D1E2B);
+      font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+      transition: background-color 0.3s ease, color 0.3s ease;
+    }
+
+    /* 3D Perspective Stage */
+    .scene {
+      perspective: 1400px;
+    }
+
+    .card-3d {
+      position: relative;
+      width: 100%;
+      margin: 0 auto;
+      transform-style: preserve-3d;
+      transition: transform 0.62s cubic-bezier(0.22, 1, 0.36, 1);
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .card-3d.is-portrait {
+      max-width: 296px;
+      aspect-ratio: 1 / 1.586;
+    }
+
+    .card-3d.is-landscape {
+      max-width: 416px;
+      aspect-ratio: 1.586 / 1;
+    }
+
+    .card-3d.is-dragging {
+      cursor: grabbing;
+      transition: none;
+    }
+
+    /* Sisi Depan & Belakang Kartu 3D */
+    .card-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .card-face-front {
+      transform: translateZ(4px);
+    }
+
+    .card-face-back {
+      transform: rotateY(180deg) translateZ(4px);
+    }
+
+    /* Lapisan ketebalan solid internal */
+    .card-slice {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    /* Perimeter dinding tepi 3D (lurus + lengkungan border-radius) */
+    #card-edges-container {
+      position: absolute;
+      inset: 0;
+      transform-style: preserve-3d;
+      pointer-events: none;
+    }
+
+    .card-edge-seg {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      pointer-events: none;
+      backface-visibility: visible;
+    }
+
+    /* Motif halus khas Pastel Pack */
+    .pattern-polka {
+      background-image: radial-gradient(rgba(190, 75, 118, 0.16) 1.5px, transparent 1.5px);
+      background-size: 14px 14px;
+    }
+
+    .pattern-gingham {
+      background-image:
+        linear-gradient(90deg, rgba(107, 158, 120, 0.13) 50%, transparent 50%),
+        linear-gradient(rgba(107, 158, 120, 0.13) 50%, transparent 50%);
+      background-size: 18px 18px;
+    }
+
+    .pattern-grid-soft {
+      background-image:
+        linear-gradient(to right, rgba(124, 99, 196, 0.11) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(124, 99, 196, 0.11) 1px, transparent 1px);
+      background-size: 16px 16px;
+    }
+  </style>
+</head>
+<body class="min-h-[100dvh] flex flex-col">
+
+  <!-- Top Navigation Bar: Brand, Card Mode Switcher, & Pastel Theme Switcher -->
+  <header class="w-full max-w-4xl mx-auto px-4 sm:px-6 pt-5 pb-3 flex flex-col sm:flex-row items-center justify-between gap-3.5">
+    <div class="flex items-center gap-4 w-full sm:w-auto justify-between sm:justify-start">
+      <div class="flex items-center gap-2">
+        <span id="brand-motif" class="text-sm font-semibold">୨୧</span>
+        <span class="font-bold text-[15px] tracking-[-0.02em]">Cardén</span>
+        <span class="font-mono text-[10px] px-2 py-0.5 rounded-full bg-white/80 border border-black/10 opacity-75">Pastel Pack</span>
+      </div>
+
+      <!-- Product Mode Switcher (Personal Portrait vs Business Landscape) -->
+      <div class="inline-flex items-center p-1 rounded-full bg-white/80 backdrop-blur-sm border border-black/10 shadow-sm">
+        <button id="mode-personal" type="button" class="px-3 py-1 rounded-full text-[11.5px] font-semibold transition">
+          Personal
+        </button>
+        <button id="mode-business" type="button" class="px-3 py-1 rounded-full text-[11.5px] font-semibold transition">
+          Business
+        </button>
+      </div>
+    </div>
+
+    <!-- Live Pastel Theme Pills -->
+    <div class="flex flex-wrap items-center justify-center gap-1.5" role="tablist" aria-label="Pilih tema Pastel Pack">
+      <button type="button" data-theme="strawberry" class="theme-pill px-3 py-1.5 rounded-full text-[11px] font-semibold border transition flex items-center gap-1.5">
+        <span class="w-2.5 h-2.5 rounded-full bg-[#E05C8A]"></span>
+        <span>Strawberry Milk</span>
+      </button>
+      <button type="button" data-theme="matcha" class="theme-pill px-3 py-1.5 rounded-full text-[11px] font-semibold border transition flex items-center gap-1.5">
+        <span class="w-2.5 h-2.5 rounded-full bg-[#5E936C]"></span>
+        <span>Matcha &amp; Butter</span>
+      </button>
+      <button type="button" data-theme="lavender" class="theme-pill px-3 py-1.5 rounded-full text-[11px] font-semibold border transition flex items-center gap-1.5">
+        <span class="w-2.5 h-2.5 rounded-full bg-[#8B72D6]"></span>
+        <span>Lavender Cloud</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Interactive 3D Stage -->
+  <main class="flex-1 flex flex-col items-center justify-center px-4 py-4 sm:py-6 gap-6 w-full max-w-xl mx-auto">
+
+    <!-- Side Status Indicator -->
+    <div class="flex items-center gap-2 text-[11px] font-mono opacity-75">
+      <span id="mode-badge">personal · portrait (1 : 1.586)</span>
+      <span>·</span>
+      <span id="face-indicator">side: front</span>
+    </div>
+
+    <!-- 3D Perspective Container -->
+    <div class="scene w-full py-2 flex items-center justify-center" aria-label="3D Flippable Pastel Card">
+      <div id="card-3d" class="card-3d is-portrait" role="button" tabindex="0" aria-pressed="false" title="Geser untuk memutar 3D atau ketuk untuk membalik kartu">
+        <!-- Front Face (dirender dinamis sesuai mode & tema) -->
+        <section id="card-front" class="card-face card-face-front" aria-label="Front Face"></section>
+
+        <!-- Solid 3D Thickness Internal Slices -->
+        <div id="card-slices-container" aria-hidden="true"></div>
+
+        <!-- Solid 3D Perimeter Walls (straight + rounded corners) -->
+        <div id="card-edges-container" aria-hidden="true"></div>
+
+        <!-- Back Face (dirender dinamis sesuai mode & tema) -->
+        <section id="card-back" class="card-face card-face-back" aria-label="Back Face"></section>
+      </div>
+    </div>
+
+    <!-- Action Bar (di luar kartu 3D agar tidak ikut berputar) -->
+    <div class="w-full max-w-[360px] flex flex-col items-center gap-3">
+      <div class="w-full flex items-center gap-2">
+        <button id="btn-flip" type="button" class="px-3.5 py-2.5 rounded-full text-[12px] font-semibold border bg-white/90 hover:bg-white transition shadow-sm shrink-0">
+          Flip ↻
+        </button>
+        <button id="btn-vcard" type="button" class="flex-1 py-2.5 px-4 rounded-full text-[12px] font-semibold text-white transition shadow-sm">
+          Save Contact
+        </button>
+        <button id="btn-copy" type="button" class="px-3.5 py-2.5 rounded-full text-[12px] font-semibold border bg-white/90 hover:bg-white transition shadow-sm shrink-0">
+          Copy Link
+        </button>
+      </div>
+
+      <!-- Subtle Toast / Interaction Hint -->
+      <p id="toast-msg" class="text-[11px] font-mono opacity-70 min-h-[16px] text-center">
+        Drag kartu untuk memutar 3D · Ketuk permukaan untuk flip
+      </p>
+    </div>
+
+  </main>
+
+  <script>
+    /**
+     * Single Source of Truth: Kontrak data baku Personal Card & Business Card.
+     */
+    const cardData = {
+      front_face: {
+        media: {
+          avatar_url: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=320&q=80'
+        },
+        display_name: 'Clarissa Putri',
+        handle: '@clarissaputri',
+        headline: 'Illustrator & Lifestyle Creator',
+        affiliation: 'Studio Mochi · Bandung',
+        status: 'Open for commissions',
+        tags: ['Illustration', 'Stationery', 'Daily Vlog']
+      },
+      back_face: {
+        bio: 'Bikin ilustrasi gemas, stiker jurnal, dan konten keseharian seputar kopi, buku, serta desain yang menenangkan.',
+        featured_links: [
+          { title: 'Sticker & Journal Shop', subtitle: 'Katalog terbaru edisi pastel 2026', url: '#shop' },
+          { title: 'Commission Rate Card', subtitle: 'Custom portrait & brand mascot', url: '#commissions' },
+          { title: 'Free Wallpaper Pack', subtitle: 'Unduh wallpaper HP bulanan gratis', url: '#freebies' }
+        ],
+        socials: ['Instagram', 'TikTok', 'YouTube', 'Pinterest'],
+        direct_email: 'hello@clarissaputri.id',
+        linked_business: {
+          label: 'View Business Card',
+          slug: '/b/clarissa'
+        }
+      },
+      business_card: {
+        front_face: {
+          display_name: 'Clarissa Putri',
+          headline: 'Founder & Lead Illustrator',
+          company: 'Studio Mochi Creative',
+          monogram: 'SM',
+          location: 'Jl. Riau No. 42, Bandung',
+          domain: 'studiomochi.id'
+        },
+        back_face: {
+          slug: 'carden.id/b/clarissa',
+          phone: '+62 812-2345-6789',
+          whatsapp: 'Chat on WhatsApp',
+          email: 'hello@studiomochi.id',
+          website: 'studiomochi.id'
+        }
+      }
+    };
+
+    /**
+     * Token visual Pastel Pack (Premium) lengkap dengan warna ketebalan cardstock 3D dan radius sudut.
+     */
+    const pastelThemes = {
+      strawberry: {
+        name: 'Strawberry Milk',
+        canvasBg: '#FDF5F7',
+        canvasDot: 'rgba(190, 75, 118, 0.12)',
+        pageInk: '#3D1E2B',
+        radiusPx: 22,
+        cardRadius: 'rounded-[22px]',
+        cardBg: 'bg-[#FFF7F9]',
+        cardBorder: 'border-[#F5D6E0]',
+        cardShadow: 'shadow-[0_22px_44px_-18px_rgba(190,75,118,0.26),0_6px_14px_-4px_rgba(190,75,118,0.12)]',
+        edgeTop: '#F9DFE8',
+        edgeSide: '#F1C6D6',
+        edgeBottom: '#DEA2B9',
+        fontBody: 'font-jakarta',
+        fontName: 'font-fraunces font-semibold tracking-[-0.02em] text-[#3D1E2B]',
+        bannerBg: 'bg-[#FDE4EC] pattern-polka',
+        bannerBorder: 'border-[#F5D6E0]',
+        statusBg: 'bg-white/95 border border-[#F3D5E0] text-[#9E355D]',
+        statusDot: 'bg-[#E05C8A]',
+        avatarRing: 'border-[#FFF7F9] ring-1 ring-[#F3C6D6]',
+        avatarRingAlt: 'border-white ring-1 ring-[#F3C6D6]',
+        handleClass: 'text-[#B87790]',
+        headlineClass: 'text-[#C44575]',
+        mutedClass: 'text-[#8C6273]',
+        dividerClass: 'border-[#F4DCE4]',
+        tagClass: 'bg-[#FCEBF1] text-[#A83C66] border border-[#F5D6E0] rounded-full',
+        linkBoxClass: 'bg-white/85 hover:bg-white border border-[#F4DCE4] rounded-2xl',
+        socialClass: 'bg-[#FCEBF1] text-[#A83C66] hover:bg-[#F8DCE7] px-2.5 py-0.5 rounded-full',
+        ctaClass: 'bg-[#C84B7B] hover:bg-[#B23D6A] text-white rounded-full shadow-sm',
+        ctaBgHex: '#C84B7B',
+        secondaryBorderHex: '#EFC9D7',
+        inkClass: 'text-[#3D1E2B]',
+        qrColor: '#3D1E2B',
+        motif: '୨୧'
+      },
+      matcha: {
+        name: 'Matcha & Butter',
+        canvasBg: '#F6F8F2',
+        canvasDot: 'rgba(78, 126, 92, 0.12)',
+        pageInk: '#243629',
+        radiusPx: 20,
+        cardRadius: 'rounded-[20px]',
+        cardBg: 'bg-[#FDFBF5]',
+        cardBorder: 'border-[#E2EAD9]',
+        cardShadow: 'shadow-[0_22px_44px_-18px_rgba(78,126,92,0.24),0_6px_14px_-4px_rgba(78,126,92,0.11)]',
+        edgeTop: '#E5EFE0',
+        edgeSide: '#D2E2CA',
+        edgeBottom: '#B5CCA9',
+        fontBody: 'font-jakarta',
+        fontName: 'font-fraunces font-semibold tracking-[-0.02em] text-[#243629]',
+        bannerBg: 'bg-[#E6F1E2] pattern-gingham',
+        bannerBorder: 'border-[#DAE7D3]',
+        statusBg: 'bg-[#FFF9E2]/95 border border-[#EFE2B2] text-[#5F5019]',
+        statusDot: 'bg-[#5E936C]',
+        avatarRing: 'border-[#FDFBF5] ring-1 ring-[#D4E2CC]',
+        avatarRingAlt: 'border-white ring-1 ring-[#D4E2CC]',
+        handleClass: 'text-[#78927E]',
+        headlineClass: 'text-[#4B7C59]',
+        mutedClass: 'text-[#697B6D]',
+        dividerClass: 'border-[#E5ECDF]',
+        tagClass: 'bg-[#EDF4E8] text-[#3F6A4C] border border-[#DAE7D3] rounded-lg',
+        linkBoxClass: 'bg-white/90 hover:bg-white border border-[#E2EAD9] rounded-xl',
+        socialClass: 'bg-[#FFF6D6] text-[#5F5019] hover:bg-[#FAECBD] px-2.5 py-0.5 rounded-full',
+        ctaClass: 'bg-[#4E7E5C] hover:bg-[#3F6A4C] text-[#FDFBF5] rounded-xl shadow-sm',
+        ctaBgHex: '#4E7E5C',
+        secondaryBorderHex: '#D5E2CD',
+        inkClass: 'text-[#243629]',
+        qrColor: '#243629',
+        motif: '✿'
+      },
+      lavender: {
+        name: 'Lavender Cloud',
+        canvasBg: '#F6F3FE',
+        canvasDot: 'rgba(111, 87, 184, 0.12)',
+        pageInk: '#2D2447',
+        radiusPx: 24,
+        cardRadius: 'rounded-[24px]',
+        cardBg: 'bg-[#FAF8FF]',
+        cardBorder: 'border-[#E5DDFE]',
+        cardShadow: 'shadow-[0_22px_44px_-18px_rgba(111,87,184,0.26),0_6px_14px_-4px_rgba(111,87,184,0.12)]',
+        edgeTop: '#ECE5FE',
+        edgeSide: '#DBD0FC',
+        edgeBottom: '#C1B2F0',
+        fontBody: 'font-quicksand',
+        fontName: 'font-quicksand font-bold tracking-[-0.02em] text-[#2D2447]',
+        bannerBg: 'bg-[#EDE7FF] pattern-grid-soft',
+        bannerBorder: 'border-[#E2D7FE]',
+        statusBg: 'bg-white/95 border border-[#E2D7FE] text-[#5D46A3]',
+        statusDot: 'bg-[#8B72D6]',
+        avatarRing: 'border-[#FAF8FF] ring-1 ring-[#DCD0FD]',
+        avatarRingAlt: 'border-white ring-1 ring-[#DCD0FD]',
+        handleClass: 'text-[#8A7BB5]',
+        headlineClass: 'text-[#6D54B5]',
+        mutedClass: 'text-[#736794]',
+        dividerClass: 'border-[#EAE4FA]',
+        tagClass: 'bg-[#F0EBFF] text-[#5D46A3] border border-[#E2D7FE] rounded-full',
+        linkBoxClass: 'bg-white/90 hover:bg-white border border-[#E5DDFE] rounded-2xl',
+        socialClass: 'bg-[#EFEAFF] text-[#5D46A3] hover:bg-[#E3D9FF] px-2.5 py-0.5 rounded-full',
+        ctaClass: 'bg-[#6F57B8] hover:bg-[#5E47A3] text-white rounded-full shadow-sm',
+        ctaBgHex: '#6F57B8',
+        secondaryBorderHex: '#DCD1FB',
+        inkClass: 'text-[#2D2447]',
+        qrColor: '#2D2447',
+        motif: '✦'
+      }
+    };
+
+    // Referensi DOM
+    const cardEl = document.getElementById('card-3d');
+    const frontEl = document.getElementById('card-front');
+    const backEl = document.getElementById('card-back');
+    const slicesContainer = document.getElementById('card-slices-container');
+    const edgesContainer = document.getElementById('card-edges-container');
+    const faceIndicator = document.getElementById('face-indicator');
+    const modeBadge = document.getElementById('mode-badge');
+    const brandMotif = document.getElementById('brand-motif');
+    const modePersonalBtn = document.getElementById('mode-personal');
+    const modeBusinessBtn = document.getElementById('mode-business');
+    const btnFlip = document.getElementById('btn-flip');
+    const btnVcard = document.getElementById('btn-vcard');
+    const btnCopy = document.getElementById('btn-copy');
+    const toastMsg = document.getElementById('toast-msg');
+
+    // State aplikasi
+    const THICKNESS_PX = 8;
+    let activeMode = 'personal';
+    let activeThemeKey = 'strawberry';
+    let rotX = 0;
+    let rotY = 0;
+    let isDragging = false;
+    let hasMoved = false;
+    let startX = 0;
+    let startY = 0;
+    let startRotX = 0;
+    let startRotY = 0;
+    let toastTimer = null;
+
+    /**
+     * Menampilkan pesan notifikasi sementara tanpa menggunakan alert().
+     */
+    function showToast(text) {
+      toastMsg.textContent = text;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastMsg.textContent = 'Drag kartu untuk memutar 3D · Ketuk permukaan untuk flip';
+      }, 2500);
+    }
+
+    /**
+     * Menghasilkan SVG QR Code deterministik dengan warna tinta yang menyatu dengan tema pastel.
+     */
+    function buildQrSvg(fillColor) {
+      const size = 21;
+      const matrix = Array.from({ length: size }, () => Array(size).fill(0));
+
+      function finder(r0, c0) {
+        for (let r = 0; r < 7; r++) {
+          for (let c = 0; c < 7; c++) {
+            const isBorder = r === 0 || r === 6 || c === 0 || c === 6;
+            const isCenter = r >= 2 && r <= 4 && c >= 2 && c <= 4;
+            matrix[r0 + r][c0 + c] = isBorder || isCenter ? 1 : 0;
+          }
+        }
+      }
+
+      finder(0, 0);
+      finder(0, size - 7);
+      finder(size - 7, 0);
+
+      for (let i = 8; i < size - 8; i++) {
+        matrix[6][i] = i % 2 === 0 ? 1 : 0;
+        matrix[i][6] = i % 2 === 0 ? 1 : 0;
+      }
+
+      let seed = 8821;
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          const inFinder = (r < 8 && c < 8) || (r < 8 && c >= size - 8) || (r >= size - 8 && c < 8);
+          if (inFinder || r === 6 || c === 6) continue;
+          seed = (seed * 16807) % 2147483647;
+          matrix[r][c] = (seed % 10) > 4 ? 1 : 0;
+        }
+      }
+
+      let rects = '';
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          if (matrix[r][c] === 1) {
+            rects += `<rect x="${c}" y="${r}" width="1" height="1" fill="${fillColor}"/>`;
+          }
+        }
+      }
+      return `<svg viewBox="0 0 21 21" class="w-full h-full" shape-rendering="crispEdges" aria-label="Dynamic QR Code">${rects}</svg>`;
+    }
+
+    /**
+     * Merender konten Front & Back untuk Personal Card (Balanced Banner) atau Business Card (Left-Rail Split).
+     */
+    function renderCardFaces() {
+      const c = pastelThemes[activeThemeKey];
+      const f = cardData.front_face;
+      const b = cardData.back_face;
+      const bf = cardData.business_card.front_face;
+      const bb = cardData.business_card.back_face;
+
+      // Terapkan tema pada halaman & kontrol luar
+      document.documentElement.style.setProperty('--canvas-bg', c.canvasBg);
+      document.documentElement.style.setProperty('--canvas-dot', c.canvasDot);
+      document.documentElement.style.setProperty('--page-ink', c.pageInk);
+      brandMotif.textContent = c.motif;
+      brandMotif.style.color = c.ctaBgHex;
+
+      btnVcard.style.backgroundColor = c.ctaBgHex;
+      btnFlip.style.borderColor = c.secondaryBorderHex;
+      btnCopy.style.borderColor = c.secondaryBorderHex;
+
+      // Update tombol mode Personal vs Business
+      const isPersonal = activeMode === 'personal';
+      modePersonalBtn.style.backgroundColor = isPersonal ? c.ctaBgHex : 'transparent';
+      modePersonalBtn.style.color = isPersonal ? '#FFFFFF' : c.pageInk;
+      modeBusinessBtn.style.backgroundColor = !isPersonal ? c.ctaBgHex : 'transparent';
+      modeBusinessBtn.style.color = !isPersonal ? '#FFFFFF' : c.pageInk;
+
+      modeBadge.textContent = isPersonal
+        ? 'personal · balanced banner (1 : 1.586)'
+        : 'business · left-rail split (1.586 : 1)';
+
+      // Update tombol switcher tema pastel
+      document.querySelectorAll('.theme-pill').forEach((btn) => {
+        const isActive = btn.dataset.theme === activeThemeKey;
+        btn.className = isActive
+          ? 'theme-pill px-3 py-1.5 rounded-full text-[11px] font-semibold border transition flex items-center gap-1.5 text-white shadow-sm'
+          : 'theme-pill px-3 py-1.5 rounded-full text-[11px] font-semibold border border-black/10 bg-white/85 hover:bg-white transition flex items-center gap-1.5';
+        btn.style.backgroundColor = isActive ? c.ctaBgHex : '';
+        btn.style.borderColor = isActive ? c.ctaBgHex : '';
+        btn.style.color = isActive ? '#FFFFFF' : c.pageInk;
+      });
+
+      // Reset class dasar wajah kartu
+      const baseFaceClass = `card-face ${c.cardRadius} ${c.cardBg} border ${c.cardBorder} ${c.cardShadow} ${c.fontBody}`;
+
+      if (isPersonal) {
+        // PERSONAL CARD (Portrait): Balanced Banner
+        const tagsHtml = f.tags
+          .slice(0, 3)
+          .map((tag) => `<span class="text-[10px] font-semibold px-2.5 py-0.5 ${c.tagClass}">${tag}</span>`)
+          .join('');
+
+        const linksHtml = b.featured_links
+          .slice(0, 3)
+          .map((link) => `
+            <a href="${link.url}" class="interactive-link flex items-center justify-between px-3 py-2 transition group ${c.linkBoxClass}">
+              <div class="min-w-0 pr-2">
+                <p class="text-[11px] font-semibold leading-tight truncate ${c.inkClass}">${link.title}</p>
+                <p class="text-[9.5px] truncate mt-0.5 ${c.mutedClass}">${link.subtitle}</p>
+              </div>
+              <span class="text-[11px] shrink-0 transition group-hover:translate-x-0.5 ${c.headlineClass}">↗</span>
+            </a>
+          `)
+          .join('');
+
+        const socialsHtml = b.socials
+          .slice(0, 4)
+          .map((soc) => `<a href="#${soc.toLowerCase()}" class="interactive-link text-[10px] font-semibold transition ${c.socialClass}">${soc}</a>`)
+          .join('');
+
+        frontEl.className = `${baseFaceClass} card-face-front`;
+        frontEl.innerHTML = `
+          <!-- Cover Banner -->
+          <div class="h-[134px] w-full ${c.bannerBg} border-b ${c.bannerBorder} relative overflow-hidden shrink-0">
+            <span class="absolute top-3 left-3.5 text-[14px] opacity-70 select-none ${c.headlineClass}">${c.motif}</span>
+            <div class="absolute top-3 right-3 flex items-center gap-1.5 px-2.5 py-0.5 rounded-full shadow-sm ${c.statusBg}">
+              <span class="w-1.5 h-1.5 rounded-full ${c.statusDot}"></span>
+              <span class="text-[9.5px] font-semibold">${f.status}</span>
+            </div>
+          </div>
+
+          <!-- Body -->
+          <div class="flex-1 px-5 pb-4 flex flex-col justify-between">
+            <div>
+              <!-- Avatar (50% overlap) + Handle -->
+              <div class="relative z-10 flex items-end justify-between">
+                <div class="-mt-10 w-20 h-20 rounded-full border-[4px] ${c.avatarRing} bg-white overflow-hidden shadow-sm shrink-0">
+                  <img src="${f.media.avatar_url}" alt="${f.display_name}" class="w-full h-full object-cover" onerror="this.style.display='none';">
+                </div>
+                <span class="text-[10.5px] font-mono pb-1 ${c.handleClass}">${f.handle}</span>
+              </div>
+
+              <!-- Identity -->
+              <div class="mt-3.5 text-left">
+                <h1 class="${c.fontName} text-[22px] leading-tight">${f.display_name}</h1>
+                <p class="mt-1 text-[12px] font-semibold leading-snug ${c.headlineClass}">${f.headline}</p>
+                <p class="mt-0.5 text-[11px] ${c.mutedClass}">${f.affiliation}</p>
+              </div>
+
+              <!-- Focus Tags -->
+              <div class="mt-3.5 pt-3 border-t ${c.dividerClass} flex flex-wrap gap-1.5">
+                ${tagsHtml}
+              </div>
+            </div>
+
+            <!-- Meta Footer -->
+            <div class="pt-3 border-t ${c.dividerClass} flex items-center justify-between text-[10px] ${c.mutedClass}">
+              <span class="font-mono">carden.id/${f.handle.replace(/^@/, '')}</span>
+              <span class="font-semibold ${c.headlineClass}">${c.motif} Flip ↻</span>
+            </div>
+          </div>
+        `;
+
+        backEl.className = `${baseFaceClass} card-face-back p-5 justify-between`;
+        backEl.innerHTML = `
+          <div>
+            <div class="flex items-center justify-between text-[10px] font-mono pb-2.5 border-b ${c.dividerClass} ${c.handleClass}">
+              <span>${c.motif} ${f.handle}</span>
+              <span class="${c.headlineClass}">Flip ↻</span>
+            </div>
+
+            <p class="mt-2.5 text-[11px] leading-relaxed ${c.mutedClass}">
+              ${b.bio}
+            </p>
+
+            <div class="mt-3 flex flex-col gap-1.5">
+              ${linksHtml}
+            </div>
+
+            <div class="mt-3">
+              <div class="flex flex-wrap gap-1.5">
+                ${socialsHtml}
+              </div>
+              <p class="mt-1.5 text-[10px] font-mono truncate ${c.handleClass}">${b.direct_email}</p>
+            </div>
+          </div>
+
+          <button id="btn-go-business" type="button" class="w-full py-2 px-3.5 text-[11px] font-semibold flex items-center justify-between transition ${c.ctaClass}">
+            <span>${b.linked_business.label}</span>
+            <span>→</span>
+          </button>
+        `;
+      } else {
+        // BUSINESS CARD (Landscape): Left-Rail Split
+        frontEl.className = `${baseFaceClass} card-face-front !flex-row`;
+        frontEl.innerHTML = `
+          <!-- Left Visual Rail: Motif + Avatar + Monogram -->
+          <div class="w-[34%] shrink-0 ${c.bannerBg} border-r ${c.bannerBorder} flex flex-col items-center justify-center py-4 px-3 relative">
+            <span class="absolute top-3 text-[13px] opacity-75 select-none ${c.headlineClass}">${c.motif}</span>
+            <div class="flex flex-col items-center">
+              <div class="w-[74px] h-[74px] rounded-full border-[4px] ${c.avatarRingAlt} bg-white overflow-hidden shadow-sm">
+                <img src="${f.media.avatar_url}" alt="${bf.display_name}" class="w-full h-full object-cover" onerror="this.style.display='none';">
+              </div>
+              <span class="mt-2.5 text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full shadow-sm ${c.statusBg}">
+                ${bf.monogram}
+              </span>
+            </div>
+          </div>
+
+          <!-- Right Identity Block -->
+          <div class="flex-1 min-w-0 p-5 flex flex-col justify-between">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[10px] font-semibold tracking-wide uppercase truncate ${c.handleClass}">${bf.company}</span>
+              <span class="text-[10px] font-semibold shrink-0 ${c.headlineClass}">Flip ↻</span>
+            </div>
+
+            <div class="my-auto py-1">
+              <h1 class="${c.fontName} text-[22px] leading-tight truncate">${bf.display_name}</h1>
+              <p class="mt-1 text-[12px] font-semibold leading-snug truncate ${c.headlineClass}">${bf.headline}</p>
+            </div>
+
+            <div class="pt-2.5 border-t ${c.dividerClass} flex flex-col gap-0.5 text-[10.5px] ${c.mutedClass}">
+              <span class="truncate">${bf.location}</span>
+              <span class="font-mono text-[10px] truncate ${c.handleClass}">${bf.domain}</span>
+            </div>
+          </div>
+        `;
+
+        backEl.className = `${baseFaceClass} card-face-back !flex-row`;
+        backEl.innerHTML = `
+          <!-- Left QR Rail -->
+          <div class="w-[34%] shrink-0 ${c.bannerBg} border-r ${c.bannerBorder} flex flex-col items-center justify-center gap-2 p-3">
+            <div class="w-[94px] h-[94px] bg-white p-1.5 rounded-xl border ${c.cardBorder} shadow-sm flex items-center justify-center">
+              ${buildQrSvg(c.qrColor)}
+            </div>
+            <span class="font-mono text-[8.5px] text-center leading-tight px-2 py-0.5 rounded-full max-w-full truncate ${c.statusBg}">
+              ${bb.slug}
+            </span>
+          </div>
+
+          <!-- Right Direct Contacts & Personal Card CTA -->
+          <div class="flex-1 min-w-0 p-4 flex flex-col justify-between">
+            <div>
+              <p class="text-[9.5px] font-mono uppercase tracking-[0.1em] mb-1 ${c.handleClass}">
+                ${c.motif} Direct Contact
+              </p>
+              <div class="divide-y ${c.dividerClass} border-t border-b ${c.dividerClass} text-[10.5px]">
+                <a href="tel:${bb.phone.replace(/\s+/g, '')}" class="interactive-link flex items-center justify-between py-1.5 gap-2 group">
+                  <span class="text-[9.5px] shrink-0 ${c.mutedClass}">Phone</span>
+                  <span class="font-semibold truncate group-hover:underline ${c.inkClass}">${bb.phone}</span>
+                </a>
+                <a href="#wa" class="interactive-link flex items-center justify-between py-1.5 gap-2 group">
+                  <span class="text-[9.5px] shrink-0 ${c.mutedClass}">WhatsApp</span>
+                  <span class="font-semibold truncate group-hover:underline ${c.headlineClass}">${bb.whatsapp}</span>
+                </a>
+                <a href="mailto:${bb.email}" class="interactive-link flex items-center justify-between py-1.5 gap-2 group">
+                  <span class="text-[9.5px] shrink-0 ${c.mutedClass}">Email</span>
+                  <span class="font-semibold truncate group-hover:underline ${c.inkClass}">${bb.email}</span>
+                </a>
+                <a href="#web" class="interactive-link flex items-center justify-between py-1.5 gap-2 group">
+                  <span class="text-[9.5px] shrink-0 ${c.mutedClass}">Website</span>
+                  <span class="font-semibold truncate group-hover:underline ${c.inkClass}">${bb.website}</span>
+                </a>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between pt-2">
+              <span class="text-[10px] ${c.mutedClass}">Flip ↻</span>
+              <button id="btn-back-personal" type="button" class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full transition ${c.socialClass}">
+                ← Personal Card
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
+      bindDynamicCardListeners();
+    }
+
+    /**
+     * Menghubungkan event listener pada tombol navigasi & link di dalam kartu yang dirender dinamis.
+     */
+    function bindDynamicCardListeners() {
+      const btnGoBusiness = document.getElementById('btn-go-business');
+      if (btnGoBusiness) {
+        btnGoBusiness.addEventListener('pointerdown', (e) => e.stopPropagation());
+        btnGoBusiness.addEventListener('click', (e) => {
+          e.stopPropagation();
+          setCardMode('business', true);
+          showToast('Membuka Business Card (Left-Rail Split)');
+        });
+      }
+
+      const btnBackPersonal = document.getElementById('btn-back-personal');
+      if (btnBackPersonal) {
+        btnBackPersonal.addEventListener('pointerdown', (e) => e.stopPropagation());
+        btnBackPersonal.addEventListener('click', (e) => {
+          e.stopPropagation();
+          setCardMode('personal', true);
+          showToast('Kembali ke Personal Card (Balanced Banner)');
+        });
+      }
+
+      document.querySelectorAll('.interactive-link').forEach((el) => {
+        el.addEventListener('pointerdown', (e) => e.stopPropagation());
+        el.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (el.getAttribute('href').startsWith('#')) {
+            e.preventDefault();
+            showToast(`Pratinjau tautan: ${el.textContent.trim().slice(0, 28)}`);
+          }
+        });
+      });
+    }
+
+    /**
+     * Membuat satu segmen dinding tepi 3D relatif terhadap pusat kartu.
+     */
+    function createEdgeSegment(x, y, width, height, rotZDeg, color) {
+      const seg = document.createElement('div');
+      seg.className = 'card-edge-seg';
+      seg.style.width = `${width}px`;
+      seg.style.height = `${height}px`;
+      seg.style.backgroundColor = color;
+      seg.style.transform = `translate(-50%, -50%) translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) rotateZ(${rotZDeg.toFixed(2)}deg) rotateX(90deg)`;
+      return seg;
+    }
+
+    /**
+     * Merender ketebalan 3D solid (4 sisi lurus + 4 lengkungan sudut border-radius + Z-slices)
+     * yang warnanya mengikuti cardstock tema Pastel Pack aktif.
+     */
+    function renderThickness() {
+      const c = pastelThemes[activeThemeKey];
+      const thicknessPx = THICKNESS_PX;
+      const half = thicknessPx / 2;
+      const rect = cardEl.getBoundingClientRect();
+      const w = rect.width;
+      const h = rect.height;
+
+      if (w === 0 || h === 0) return;
+
+      const halfW = w / 2;
+      const halfH = h / 2;
+      const radius = c.radiusPx;
+      const straightW = Math.max(0, w - radius * 2);
+      const straightH = Math.max(0, h - radius * 2);
+
+      frontEl.style.transform = `translateZ(${half}px)`;
+      backEl.style.transform = `rotateY(180deg) translateZ(${half}px)`;
+
+      edgesContainer.innerHTML = '';
+
+      // 4 sisi lurus
+      edgesContainer.appendChild(createEdgeSegment(0, -halfH, straightW, thicknessPx, 0, c.edgeTop));
+      edgesContainer.appendChild(createEdgeSegment(0, halfH, straightW, thicknessPx, 0, c.edgeBottom));
+      edgesContainer.appendChild(createEdgeSegment(-halfW, 0, straightH, thicknessPx, 90, c.edgeSide));
+      edgesContainer.appendChild(createEdgeSegment(halfW, 0, straightH, thicknessPx, -90, c.edgeSide));
+
+      // 4 sudut border-radius melengkung
+      const cornerSteps = 12;
+      const dTheta = (Math.PI / 2) / cornerSteps;
+      const segLen = 2 * radius * Math.sin(dTheta / 2) + 0.8;
+
+      const corners = [
+        { cx: halfW - radius, cy: -halfH + radius, startAngle: -Math.PI / 2, shade: c.edgeTop },
+        { cx: halfW - radius, cy: halfH - radius, startAngle: 0, shade: c.edgeBottom },
+        { cx: -halfW + radius, cy: halfH - radius, startAngle: Math.PI / 2, shade: c.edgeBottom },
+        { cx: -halfW + radius, cy: -halfH + radius, startAngle: Math.PI, shade: c.edgeTop }
+      ];
+
+      corners.forEach(({ cx, cy, startAngle, shade }) => {
+        for (let i = 0; i < cornerSteps; i++) {
+          const theta = startAngle + (i + 0.5) * dTheta;
+          const x = cx + radius * Math.cos(theta);
+          const y = cy + radius * Math.sin(theta);
+          const tangentDeg = (theta + Math.PI / 2) * (180 / Math.PI);
+          edgesContainer.appendChild(createEdgeSegment(x, y, segLen, thicknessPx, tangentDeg, shade));
+        }
+      });
+
+      // Z-slices bagian dalam sebagai pengisi cadangan tanpa celah
+      const step = 1.25;
+      const sliceCount = Math.ceil(thicknessPx / step);
+      slicesContainer.innerHTML = '';
+      for (let i = 1; i < sliceCount; i++) {
+        const z = -half + (i * thicknessPx) / sliceCount;
+        const slice = document.createElement('div');
+        slice.className = 'card-slice';
+        slice.style.borderRadius = `${radius}px`;
+        slice.style.backgroundColor = c.edgeSide;
+        slice.style.transform = `translateZ(${z.toFixed(2)}px)`;
+        slicesContainer.appendChild(slice);
+      }
+    }
+
+    /**
+     * Menerapkan transformasi rotasi 3D dan memperbarui status sisi aktif (front/back).
+     */
+    function applyRotation() {
+      cardEl.style.transform = `rotateX(${rotX.toFixed(1)}deg) rotateY(${rotY.toFixed(1)}deg)`;
+      const normY = ((rotY % 360) + 360) % 360;
+      const isBack = normY > 90 && normY < 270;
+      cardEl.setAttribute('aria-pressed', String(isBack));
+      faceIndicator.textContent = isBack ? 'side: back' : 'side: front';
+    }
+
+    /**
+     * Flip cepat 180 derajat ke sisi sebaliknya.
+     */
+    function toggleFlip() {
+      const normY = ((rotY % 360) + 360) % 360;
+      const isBack = normY > 90 && normY < 270;
+      const baseTurn = Math.round(rotY / 360) * 360;
+      rotY = isBack ? baseTurn : baseTurn + 180;
+      rotX = 0;
+      cardEl.classList.remove('is-dragging');
+      applyRotation();
+    }
+
+    /**
+     * Auto-snap kembali tegak lurus ke sisi terdekat saat pointer dilepas.
+     */
+    function snapToNearestFace() {
+      rotY = Math.round(rotY / 180) * 180;
+      rotX = 0;
+      applyRotation();
+    }
+
+    /**
+     * Berpindah antara mode 'personal' (Portrait) dan 'business' (Landscape).
+     */
+    function setCardMode(mode, resetToFront = false) {
+      activeMode = mode;
+      const isPersonal = mode === 'personal';
+
+      cardEl.classList.toggle('is-portrait', isPersonal);
+      cardEl.classList.toggle('is-landscape', !isPersonal);
+
+      renderCardFaces();
+
+      if (resetToFront) {
+        rotX = 0;
+        rotY = 0;
+        applyRotation();
+      }
+
+      requestAnimationFrame(() => renderThickness());
+    }
+
+    /**
+     * Mengganti tema Pastel Pack secara live.
+     */
+    function setPastelTheme(themeKey) {
+      activeThemeKey = themeKey;
+      renderCardFaces();
+      requestAnimationFrame(() => renderThickness());
+      showToast(`Tema aktif: ${pastelThemes[themeKey].name}`);
+    }
+
+    // Pointer events untuk grab & drag 3D bebas (mouse & touch)
+    cardEl.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('button, a')) return;
+      isDragging = true;
+      hasMoved = false;
+      startX = e.clientX;
+      startY = e.clientY;
+      startRotX = rotX;
+      startRotY = rotY;
+      cardEl.classList.add('is-dragging');
+      cardEl.setPointerCapture(e.pointerId);
+    });
+
+    cardEl.addEventListener('pointermove', (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      if (Math.abs(dx) > 4 || Math.abs(dy) > 4) hasMoved = true;
+
+      rotY = startRotY + dx * 0.65;
+      rotX = Math.max(-75, Math.min(75, startRotX - dy * 0.65));
+      applyRotation();
+    });
+
+    function endDrag(e) {
+      if (!isDragging) return;
+      isDragging = false;
+      cardEl.classList.remove('is-dragging');
+      if (cardEl.hasPointerCapture(e.pointerId)) {
+        cardEl.releasePointerCapture(e.pointerId);
+      }
+
+      if (!hasMoved) {
+        toggleFlip();
+      } else {
+        snapToNearestFace();
+      }
+    }
+
+    cardEl.addEventListener('pointerup', endDrag);
+    cardEl.addEventListener('pointercancel', endDrag);
+
+    cardEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        toggleFlip();
+      }
+    });
+
+    // Event listener tombol kontrol atas & bawah
+    modePersonalBtn.addEventListener('click', () => setCardMode('personal'));
+    modeBusinessBtn.addEventListener('click', () => setCardMode('business'));
+    btnFlip.addEventListener('click', toggleFlip);
+
+    document.querySelectorAll('.theme-pill').forEach((btn) => {
+      btn.addEventListener('click', () => setPastelTheme(btn.dataset.theme));
+    });
+
+    // Unduh file kontak vCard 3.0 (.vcf) sungguhan
+    btnVcard.addEventListener('click', () => {
+      const bf = cardData.business_card.front_face;
+      const bb = cardData.business_card.back_face;
+      const vcard = [
+        'BEGIN:VCARD',
+        'VERSION:3.0',
+        'N:Putri;Clarissa;;;',
+        `FN:${bf.display_name}`,
+        `ORG:${bf.company}`,
+        `TITLE:${bf.headline}`,
+        `TEL;TYPE=CELL,VOICE:${bb.phone.replace(/\s+/g, '')}`,
+        `EMAIL;TYPE=WORK,INTERNET:${bb.email}`,
+        `URL:https://${bb.website}`,
+        `ADR;TYPE=WORK:;;${bf.location};Bandung;Jawa Barat;;Indonesia`,
+        `NOTE:${cardData.front_face.headline} — ${cardData.front_face.handle}`,
+        'END:VCARD'
+      ].join('\r\n');
+
+      try {
+        const blob = new Blob([vcard], { type: 'text/vcard;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'clarissa-putri.vcf';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Berhasil mengunduh clarissa-putri.vcf');
+      } catch (err) {
+        showToast('Gagal membuat file .vcf');
+      }
+    });
+
+    // Salin tautan kartu (aman untuk iFrame dengan document.execCommand)
+    btnCopy.addEventListener('click', () => {
+      const link = activeMode === 'personal'
+        ? 'https://carden.id/clarissaputri'
+        : 'https://carden.id/b/clarissa';
+      try {
+        const input = document.createElement('input');
+        input.value = link;
+        document.body.appendChild(input);
+        input.select();
+        document.execCommand('copy');
+        document.body.removeChild(input);
+        showToast(`Disalin: ${link}`);
+      } catch (err) {
+        showToast(`Tautan: ${link}`);
+      }
+    });
+
+    // ResizeObserver agar dinding ketebalan 3D selalu pas saat ukuran layar / rasio berubah
+    const ro = new ResizeObserver(() => {
+      renderThickness();
+    });
+    ro.observe(cardEl);
+
+    // Inisialisasi awal
+    renderCardFaces();
+    renderThickness();
+    applyRotation();
+  </script>
+</body>
+</html>

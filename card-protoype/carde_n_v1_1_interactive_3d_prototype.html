@@ -1,0 +1,1116 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cardén v1.1 — Interactive 3D Prototype</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <!-- Typography families locked to v1.1 spec (max 2 fonts per theme) -->
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600&family=Quicksand:wght@600;700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      background-color: var(--canvas-bg, #FFF2F6);
+      background-image:
+        radial-gradient(circle at 50% 0%, var(--canvas-glow, rgba(255, 255, 255, 0.7)) 0%, transparent 65%),
+        radial-gradient(var(--canvas-dot, rgba(89, 28, 51, 0.11)) 1px, transparent 1px);
+      background-size: 100% 100%, 22px 22px;
+      color: var(--page-ink, #591C33);
+      font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
+      transition: background-color 0.28s ease, color 0.28s ease;
+    }
+
+    /* Font helpers */
+    .font-inter { font-family: 'Inter', ui-sans-serif, system-ui, sans-serif; }
+    .font-mono-jb { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+    .font-fraunces { font-family: 'Fraunces', Georgia, serif; }
+    .font-jakarta { font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif; }
+    .font-quicksand { font-family: 'Quicksand', ui-sans-serif, system-ui, sans-serif; }
+
+    /* Rigid 5-step typography scale (v1.1) */
+    .t-display    { font-size: 20px; line-height: 1.15; letter-spacing: -0.025em; font-weight: 600; }
+    .t-body-md    { font-size: 13px; line-height: 1.35; letter-spacing: -0.01em;  font-weight: 500; }
+    .t-body       { font-size: 12px; line-height: 1.45; letter-spacing: 0;        font-weight: 400; }
+    .t-body-sb    { font-size: 12px; line-height: 1.45; letter-spacing: 0;        font-weight: 500; }
+    .t-caption    { font-size: 11px; line-height: 1.30; letter-spacing: 0;        font-weight: 400; }
+    .t-cap-sb     { font-size: 11px; line-height: 1.30; letter-spacing: 0;        font-weight: 500; }
+    .t-mono       { font-size: 10px; line-height: 1.20; letter-spacing: 0.06em;   font-weight: 500; }
+
+    /* Subtle Pastel Pack surface motifs (only on banner / left-rail) */
+    .motif-polka-strawberry {
+      background-image: radial-gradient(rgba(89, 28, 51, 0.13) 1.4px, transparent 1.4px);
+      background-size: 14px 14px;
+    }
+
+    .motif-gingham-matcha {
+      background-image:
+        linear-gradient(90deg, rgba(35, 59, 44, 0.06) 50%, transparent 50%),
+        linear-gradient(rgba(35, 59, 44, 0.06) 50%, transparent 50%);
+      background-size: 18px 18px;
+    }
+
+    .motif-starry-lavender {
+      background-image:
+        radial-gradient(rgba(49, 31, 84, 0.14) 1.2px, transparent 1.2px),
+        radial-gradient(rgba(255, 243, 196, 0.85) 1.5px, transparent 1.5px);
+      background-size: 20px 20px, 28px 28px;
+      background-position: 0 0, 10px 10px;
+    }
+
+    /* 3D Perspective Stage */
+    .scene {
+      perspective: 1400px;
+    }
+
+    .card-3d {
+      position: relative;
+      width: 100%;
+      margin: 0 auto;
+      transform-style: preserve-3d;
+      transition: transform 0.62s cubic-bezier(0.22, 1, 0.36, 1), width 0.25s ease, height 0.25s ease;
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* Exact v1.1 dimensions */
+    .card-3d.is-portrait {
+      width: 276px;
+      height: 438px;
+    }
+
+    .card-3d.is-landscape {
+      width: 438px;
+      height: 276px;
+    }
+
+    @media (max-width: 470px) {
+      .card-3d.is-landscape {
+        width: calc(100vw - 32px);
+        max-width: 438px;
+        height: calc((100vw - 32px) / 1.586);
+      }
+    }
+
+    .card-3d.is-dragging {
+      cursor: grabbing;
+      transition: none;
+    }
+
+    .card-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow:
+        0 24px 48px -18px rgba(15, 23, 42, 0.22),
+        0 6px 16px -4px rgba(15, 23, 42, 0.10);
+    }
+
+    .card-face-front {
+      transform: translateZ(3.5px);
+    }
+
+    .card-face-back {
+      transform: rotateY(180deg) translateZ(3.5px);
+    }
+
+    /* Solid 3D internal Z-slices */
+    .card-slice {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    /* Solid 3D perimeter walls */
+    #card-edges-container {
+      position: absolute;
+      inset: 0;
+      transform-style: preserve-3d;
+      pointer-events: none;
+    }
+
+    .card-edge-seg {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      pointer-events: none;
+      backface-visibility: visible;
+    }
+
+    .switcher-scroll::-webkit-scrollbar { height: 4px; }
+    .switcher-scroll::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.35); border-radius: 999px; }
+  </style>
+</head>
+<body class="min-h-[100dvh] flex flex-col justify-between">
+
+  <!-- Top Controls: Pack Tabs, Theme Switcher, Mode Switcher -->
+  <header class="w-full max-w-5xl mx-auto px-4 pt-5 pb-3 flex flex-col gap-3">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand + Pack Switcher -->
+      <div class="flex items-center gap-2.5">
+        <span class="t-body-md font-semibold tracking-tight">Cardén</span>
+        <div class="inline-flex p-0.5 rounded-[8px] bg-black/5 border border-black/10" role="tablist" aria-label="Theme Pack">
+          <button id="pack-pastel" type="button" role="tab" aria-selected="true" class="t-cap-sb px-3 py-1.5 rounded-[6px] transition">
+            Pastel · Premium
+          </button>
+          <button id="pack-default" type="button" role="tab" aria-selected="false" class="t-cap-sb px-3 py-1.5 rounded-[6px] transition">
+            Default · Free
+          </button>
+        </div>
+      </div>
+
+      <!-- Card Format Mode Switcher -->
+      <div class="inline-flex p-0.5 rounded-[8px] bg-black/5 border border-black/10" role="group" aria-label="Card Format">
+        <button id="mode-personal" type="button" class="t-cap-sb px-3 py-1.5 rounded-[6px] transition">
+          Personal
+        </button>
+        <button id="mode-business" type="button" class="t-cap-sb px-3 py-1.5 rounded-[6px] transition">
+          Business
+        </button>
+      </div>
+    </div>
+
+    <!-- Theme Pills for Active Pack -->
+    <div id="theme-pills" class="switcher-scroll flex items-center gap-2 overflow-x-auto pb-1"></div>
+  </header>
+
+  <!-- Main 3D Interactive Stage -->
+  <main class="flex-1 flex flex-col items-center justify-center px-4 py-4 gap-5">
+
+    <!-- Subtle Status Metadata -->
+    <div class="flex items-center gap-2 t-mono font-mono-jb opacity-75">
+      <span id="meta-theme-name">Strawberry Milk</span>
+      <span>·</span>
+      <span id="meta-face-side">FRONT</span>
+      <span>·</span>
+      <span id="meta-font-spec">Fraunces + Plus Jakarta Sans</span>
+    </div>
+
+    <!-- 3D Card Stage -->
+    <div class="scene w-full flex items-center justify-center py-1" aria-label="Interactive 3D Card">
+      <div id="card-3d" class="card-3d is-portrait" role="button" tabindex="0" aria-pressed="false" title="Drag to rotate 3D · Tap to flip">
+        <section id="card-front" class="card-face card-face-front" aria-label="Front Face"></section>
+        <div id="card-slices-container" aria-hidden="true"></div>
+        <div id="card-edges-container" aria-hidden="true"></div>
+        <section id="card-back" class="card-face card-face-back" aria-label="Back Face"></section>
+      </div>
+    </div>
+
+    <!-- Feedback Toast / Hint -->
+    <p id="status-toast" class="t-caption text-center min-h-[18px] opacity-80">
+      Drag kartu untuk memutar 3D · Ketuk kartu untuk flip
+    </p>
+
+    <!-- Action Bar (Outside Card Surface, Thumb Zone) -->
+    <div class="w-full max-w-[340px] flex items-center gap-2">
+      <button id="btn-save-vcf" type="button" class="flex-1 min-h-[44px] px-4 rounded-[8px] t-body-sb inline-flex items-center justify-center gap-2 transition shadow-sm">
+        <span>Save Contact (.vcf)</span>
+      </button>
+      <button id="btn-flip" type="button" aria-label="Flip card" class="min-w-[44px] min-h-[44px] px-3 rounded-[8px] border border-black/15 bg-white/90 text-slate-900 hover:bg-white t-cap-sb inline-flex items-center justify-center transition shadow-sm">
+        Flip ↻
+      </button>
+      <button id="btn-copy-link" type="button" aria-label="Copy link" class="min-w-[44px] min-h-[44px] px-3 rounded-[8px] border border-black/15 bg-white/90 text-slate-900 hover:bg-white t-cap-sb inline-flex items-center justify-center transition shadow-sm">
+        Copy
+      </button>
+    </div>
+
+  </main>
+
+  <!-- Minimal Footer -->
+  <footer class="w-full py-4 px-4 text-center">
+    <span class="t-mono font-mono-jb opacity-60">Cardén v1.1 Standard · Single JSON Contract</span>
+  </footer>
+
+  <script>
+    /**
+     * Single Layout-Agnostic Content Contract (identical to v1.1)
+     */
+    const cardData = {
+      personal: {
+        front: {
+          avatar_url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=300&q=80',
+          display_name: 'Nadia Kusuma',
+          handle: '@nadiakusuma',
+          headline: 'Creative Director & Brand Strategist',
+          affiliation: 'Studio Karsa · Jakarta',
+          tags: ['Branding', 'Art Direction', 'Campaigns']
+        },
+        back: {
+          bio: 'Helping boutique brands craft warm, memorable visual identities from Jakarta.',
+          featured_links: [
+            { title: 'Rate Card & Portfolio 2026', url: '#portfolio', primary: true, kind: 'portfolio' },
+            { title: 'Book a 1-on-1 Brand Session', url: '#booking', primary: false, kind: 'calendar' },
+            { title: 'Download Brand Kit Guide', url: '#guide', primary: false, kind: 'download' }
+          ],
+          socials: [
+            { id: 'instagram', label: 'Instagram', url: '#instagram' },
+            { id: 'tiktok', label: 'TikTok', url: '#tiktok' },
+            { id: 'linkedin', label: 'LinkedIn', url: '#linkedin' },
+            { id: 'youtube', label: 'YouTube', url: '#youtube' },
+            { id: 'email', label: 'Email', url: 'mailto:nadia@studiokarsa.id' }
+          ],
+          switch_card_link: 'Business Card →'
+        }
+      },
+      business: {
+        front: {
+          avatar_url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=300&q=80',
+          monogram: 'SK',
+          display_name: 'Nadia Kusuma',
+          headline: 'Creative Director',
+          company: 'Studio Karsa',
+          meta_footer: 'Jakarta, ID · studiokarsa.id'
+        },
+        back: {
+          qr_slug: 'carden.id/nadia',
+          direct_channels: [
+            { kind: 'phone', label: 'TEL', value: '+62 812-3456-7890', href: 'tel:+6281234567890' },
+            { kind: 'email', label: 'MAIL', value: 'nadia@studiokarsa.id', href: 'mailto:nadia@studiokarsa.id' },
+            { kind: 'web', label: 'WEB', value: 'studiokarsa.id', href: 'https://studiokarsa.id' }
+          ],
+          switch_card_link: '← Personal Card'
+        }
+      }
+    };
+
+    /**
+     * Inline SVG Icon Library (v1.1: Utilitarian 1.5px + Pastel Theme-Matched Charms)
+     */
+    const ICONS = {
+      geo: {
+        pin: (cls = 'w-3.5 h-3.5') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>`,
+        portfolio: (cls = 'w-4 h-4') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/><path d="M9 10v10"/></svg>`,
+        calendar: (cls = 'w-4 h-4') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>`,
+        download: (cls = 'w-4 h-4') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>`,
+        phone: (cls = 'w-4 h-4') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>`,
+        email: (cls = 'w-4 h-4') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 7L2 7"/></svg>`,
+        web: (cls = 'w-4 h-4') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>`
+      },
+      socials: {
+        instagram: '<svg class="w-[17px] h-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="0.8" fill="currentColor" stroke="none"/></svg>',
+        tiktok: '<svg class="w-[17px] h-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 12a4 4 0 1 0 4 4V4a5 5 0 0 0 5 5"/></svg>',
+        linkedin: '<svg class="w-[17px] h-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-4 0v7h-4v-7a6 6 0 0 1 6-6z"/><rect x="2" y="9" width="4" height="12"/><circle cx="4" cy="4" r="2"/></svg>',
+        youtube: '<svg class="w-[17px] h-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="4"/><polygon points="10 9 15 12 10 15 10 9" fill="currentColor" stroke="none"/></svg>',
+        email: '<svg class="w-[17px] h-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 7L2 7"/></svg>',
+        emailHeart: '<svg class="w-[17px] h-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 6 9-6"/><path d="M12 14.8c-.9-.9-2.2-.9-2.7-.1-.5.8-.2 1.9.7 2.6L12 19l2-1.7c.9-.7 1.2-1.8.7-2.6-.5-.8-1.8-.8-2.7.1Z" fill="currentColor" stroke="none"/></svg>'
+      },
+      strawberry: {
+        charm: (cls = 'w-3.5 h-3.5') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 11c-2.5-3.5-7.5-4.5-8.5-1.5S6 15 12 12c6 3 9.5-.5 8.5-2.5S14.5 7.5 12 11Z" fill="currentColor" fill-opacity="0.2"/><path d="M12 12 8.5 19M12 12l3.5 7"/><circle cx="12" cy="11.5" r="1.6" fill="currentColor"/></svg>`,
+        tagIcons: [
+          `<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21.35 10.55 20C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35Z"/></svg>`,
+          `<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2 14.4 9.6 22 12 14.4 14.4 12 22 9.6 14.4 2 12 9.6 9.6 12 2Z"/></svg>`,
+          `<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20c-4 0-6.5-3.8-6.5-7.5C5.5 9.2 8 7.5 12 7.5s6.5 1.7 6.5 5c0 3.7-2.5 7.5-6.5 7.5Z" fill="currentColor" fill-opacity="0.18"/><path d="M9 7.5C9.5 5.5 11 4.5 12 4.5s2.5 1 3 3"/><circle cx="10" cy="12" r="0.8" fill="currentColor" stroke="none"/><circle cx="14" cy="12" r="0.8" fill="currentColor" stroke="none"/><circle cx="12" cy="15.5" r="0.8" fill="currentColor" stroke="none"/></svg>`
+        ],
+        links: {
+          portfolio: `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 11c-2.5-3.5-7.5-4.5-8.5-1.5S6 15 12 12c6 3 9.5-.5 8.5-2.5S14.5 7.5 12 11Z"/><path d="M12 12 8.5 19M12 12l3.5 7"/></svg>`,
+          calendar: `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21.35 10.55 20C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35Z"/></svg>`,
+          download: `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 14.2 9.8 21 12 14.2 14.2 12 21 9.8 14.2 3 12 9.8 9.8 12 3Z"/></svg>`
+        },
+        channels: {
+          phone: `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>`,
+          email: `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 6 9-6"/></svg>`,
+          web: `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 14.2 9.8 21 12 14.2 14.2 12 21 9.8 14.2 3 12 9.8 9.8 12 3Z"/></svg>`
+        }
+      },
+      matcha: {
+        charm: (cls = 'w-3.5 h-3.5') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="9" r="3.5" fill="currentColor" fill-opacity="0.2"/><circle cx="15" cy="9" r="3.5" fill="currentColor" fill-opacity="0.2"/><circle cx="9" cy="15" r="3.5" fill="currentColor" fill-opacity="0.2"/><circle cx="15" cy="15" r="3.5" fill="currentColor" fill-opacity="0.2"/><path d="M12 15v6"/></svg>`,
+        tagIcons: [
+          `<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>`,
+          `<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" fill="currentColor" fill-opacity="0.18"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>`,
+          `<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l7.1-1.01L12 2z"/></svg>`
+        ],
+        links: {
+          portfolio: `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><path d="M6 2v3M10 2v3M14 2v3"/></svg>`,
+          calendar: `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2.5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>`,
+          download: `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>`
+        },
+        channels: {
+          phone: `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>`,
+          email: `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 6 9-6"/></svg>`,
+          web: `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2.5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>`
+        }
+      },
+      lavender: {
+        charm: (cls = 'w-3.5 h-3.5') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" fill="currentColor" fill-opacity="0.2"/></svg>`,
+        tagIcons: [
+          `<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" fill="currentColor" fill-opacity="0.2"/></svg>`,
+          `<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`,
+          `<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2 14.4 9.6 22 12 14.4 14.4 12 22 9.6 14.4 2 12 9.6 9.6 12 2Z"/></svg>`
+        ],
+        links: {
+          portfolio: `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>`,
+          calendar: `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`,
+          download: `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 14.2 9.8 21 12 14.2 14.2 12 21 9.8 14.2 3 12 9.8 9.8 12 3Z"/></svg>`
+        },
+        channels: {
+          phone: `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>`,
+          email: `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 6 9-6"/></svg>`,
+          web: `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`
+        }
+      }
+    };
+
+    /**
+     * 6 Locked Themes (Pastel Pack & Default Pack) with 3D edge tokens
+     */
+    const THEMES = {
+      'strawberry-milk': {
+        id: 'strawberry-milk',
+        pack: 'pastel',
+        isPastel: true,
+        iconPack: 'strawberry',
+        name: 'Strawberry Milk',
+        swatch: '#FF7AA2',
+        fontSpec: 'Fraunces + Plus Jakarta Sans',
+        fontDisplay: 'font-fraunces',
+        fontBody: 'font-jakarta',
+        fontMeta: 'font-jakarta',
+        cardRadius: 20,
+        innerRadius: 12,
+        canvasBg: '#FFF2F6',
+        canvasDot: 'rgba(89, 28, 51, 0.11)',
+        pageInk: '#591C33',
+        cardBg: '#FFF7F9',
+        surfaceBg: '#FFE4EC',
+        chipBg: '#FFEAF0',
+        motifClass: 'motif-polka-strawberry',
+        ink: '#591C33',
+        accent: '#8E284E',
+        muted: '#7B3E55',
+        border: '#F3CEDB',
+        ctaBg: '#6E1E3B',
+        ctaInk: '#FFF7F9',
+        charmBg: '#FFFFFF',
+        qrFill: '#591C33',
+        edgeTop: '#F7DCE4',
+        edgeSide: '#EBC2D0',
+        edgeBottom: '#D6A4B6'
+      },
+      'matcha-butter': {
+        id: 'matcha-butter',
+        pack: 'pastel',
+        isPastel: true,
+        iconPack: 'matcha',
+        name: 'Matcha & Butter',
+        swatch: '#4A7C59',
+        fontSpec: 'Fraunces + Plus Jakarta Sans',
+        fontDisplay: 'font-fraunces',
+        fontBody: 'font-jakarta',
+        fontMeta: 'font-jakarta',
+        cardRadius: 18,
+        innerRadius: 10,
+        canvasBg: '#F1F5EC',
+        canvasDot: 'rgba(35, 59, 44, 0.10)',
+        pageInk: '#233B2C',
+        cardBg: '#FCFBF4',
+        surfaceBg: '#E3F0DF',
+        chipBg: '#FFF3C4',
+        motifClass: 'motif-gingham-matcha',
+        ink: '#233B2C',
+        accent: '#2F573D',
+        muted: '#4A6353',
+        border: '#D0DFC9',
+        ctaBg: '#233B2C',
+        ctaInk: '#FCFBF4',
+        charmBg: '#FFF3C4',
+        qrFill: '#233B2C',
+        edgeTop: '#E5EFE1',
+        edgeSide: '#CEDCC8',
+        edgeBottom: '#B2C4AA'
+      },
+      'lavender-cloud': {
+        id: 'lavender-cloud',
+        pack: 'pastel',
+        isPastel: true,
+        iconPack: 'lavender',
+        name: 'Lavender Cloud',
+        swatch: '#6D4AFF',
+        fontSpec: 'Quicksand + Plus Jakarta Sans',
+        fontDisplay: 'font-quicksand',
+        fontBody: 'font-jakarta',
+        fontMeta: 'font-jakarta',
+        cardRadius: 20,
+        innerRadius: 12,
+        canvasBg: '#F2EEFC',
+        canvasDot: 'rgba(49, 31, 84, 0.11)',
+        pageInk: '#311F54',
+        cardBg: '#F9F6FF',
+        surfaceBg: '#E9E0FF',
+        chipBg: '#F2ECFF',
+        motifClass: 'motif-starry-lavender',
+        ink: '#311F54',
+        accent: '#4F3585',
+        muted: '#5D4A82',
+        border: '#D9CCF5',
+        ctaBg: '#412B6E',
+        ctaInk: '#F9F6FF',
+        charmBg: '#FFF3C4',
+        qrFill: '#311F54',
+        edgeTop: '#EAE2FC',
+        edgeSide: '#D5C7F5',
+        edgeBottom: '#B9A7E3'
+      },
+      'paper-light': {
+        id: 'paper-light',
+        pack: 'default',
+        isPastel: false,
+        iconPack: 'geo',
+        name: 'Paper Light',
+        swatch: '#1D4ED8',
+        fontSpec: 'Inter + JetBrains Mono',
+        fontDisplay: 'font-inter',
+        fontBody: 'font-inter',
+        fontMeta: 'font-mono-jb',
+        cardRadius: 12,
+        innerRadius: 6,
+        canvasBg: '#E5E7EB',
+        canvasDot: 'rgba(17, 24, 39, 0.09)',
+        pageInk: '#111827',
+        cardBg: '#FFFFFF',
+        surfaceBg: '#F4F5F7',
+        chipBg: '#F4F5F7',
+        motifClass: '',
+        ink: '#111827',
+        accent: '#1D4ED8',
+        muted: '#4B5563',
+        border: '#E5E7EB',
+        ctaBg: '#111827',
+        ctaInk: '#FFFFFF',
+        charmBg: '#FFFFFF',
+        qrFill: '#111827',
+        edgeTop: '#E5E7EB',
+        edgeSide: '#D1D5DB',
+        edgeBottom: '#9CA3AF'
+      },
+      'obsidian-dark': {
+        id: 'obsidian-dark',
+        pack: 'default',
+        isPastel: false,
+        iconPack: 'geo',
+        name: 'Obsidian Dark',
+        swatch: '#111214',
+        fontSpec: 'Inter + JetBrains Mono',
+        fontDisplay: 'font-inter',
+        fontBody: 'font-inter',
+        fontMeta: 'font-mono-jb',
+        cardRadius: 12,
+        innerRadius: 6,
+        canvasBg: '#090A0C',
+        canvasDot: 'rgba(243, 244, 246, 0.07)',
+        pageInk: '#F3F4F6',
+        cardBg: '#111214',
+        surfaceBg: '#1B1D21',
+        chipBg: '#1B1D21',
+        motifClass: '',
+        ink: '#F3F4F6',
+        accent: '#E5E7EB',
+        muted: '#9CA3AF',
+        border: '#262930',
+        ctaBg: '#F3F4F6',
+        ctaInk: '#111214',
+        charmBg: '#111214',
+        qrFill: '#111214',
+        edgeTop: '#32363F',
+        edgeSide: '#23262D',
+        edgeBottom: '#14161A'
+      },
+      'warm-stone': {
+        id: 'warm-stone',
+        pack: 'default',
+        isPastel: false,
+        iconPack: 'geo',
+        name: 'Warm Stone',
+        swatch: '#7C4D33',
+        fontSpec: 'Inter + JetBrains Mono',
+        fontDisplay: 'font-inter',
+        fontBody: 'font-inter',
+        fontMeta: 'font-mono-jb',
+        cardRadius: 12,
+        innerRadius: 6,
+        canvasBg: '#E3DDD2',
+        canvasDot: 'rgba(39, 35, 31, 0.10)',
+        pageInk: '#27231F',
+        cardBg: '#F7F4EF',
+        surfaceBg: '#EAE4DA',
+        chipBg: '#EAE4DA',
+        motifClass: '',
+        ink: '#27231F',
+        accent: '#7C4D33',
+        muted: '#5C544C',
+        border: '#D8D1C5',
+        ctaBg: '#27231F',
+        ctaInk: '#F7F4EF',
+        charmBg: '#F7F4EF',
+        qrFill: '#27231F',
+        edgeTop: '#DDD6C9',
+        edgeSide: '#C9C1B3',
+        edgeBottom: '#A9A091'
+      }
+    };
+
+    const PACK_THEMES = {
+      pastel: ['strawberry-milk', 'matcha-butter', 'lavender-cloud'],
+      default: ['paper-light', 'obsidian-dark', 'warm-stone']
+    };
+
+    // DOM References
+    const cardEl = document.getElementById('card-3d');
+    const frontEl = document.getElementById('card-front');
+    const backEl = document.getElementById('card-back');
+    const slicesContainer = document.getElementById('card-slices-container');
+    const edgesContainer = document.getElementById('card-edges-container');
+    const packPastelBtn = document.getElementById('pack-pastel');
+    const packDefaultBtn = document.getElementById('pack-default');
+    const modePersonalBtn = document.getElementById('mode-personal');
+    const modeBusinessBtn = document.getElementById('mode-business');
+    const themePillsEl = document.getElementById('theme-pills');
+    const metaThemeName = document.getElementById('meta-theme-name');
+    const metaFaceSide = document.getElementById('meta-face-side');
+    const metaFontSpec = document.getElementById('meta-font-spec');
+    const statusToast = document.getElementById('status-toast');
+    const btnSaveVcf = document.getElementById('btn-save-vcf');
+    const btnFlip = document.getElementById('btn-flip');
+    const btnCopyLink = document.getElementById('btn-copy-link');
+
+    // State
+    const THICKNESS_PX = 7;
+    let activePack = 'pastel';
+    let activeThemeId = 'strawberry-milk';
+    let activeMode = 'personal'; // 'personal' | 'business'
+    let rotX = 0;
+    let rotY = 0;
+    let isDragging = false;
+    let hasMoved = false;
+    let startX = 0;
+    let startY = 0;
+    let startRotX = 0;
+    let startRotY = 0;
+    let toastTimer = null;
+
+    function showToast(msg) {
+      statusToast.textContent = msg;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        statusToast.textContent = 'Drag kartu untuk memutar 3D · Ketuk kartu untuk flip';
+      }, 2400);
+    }
+
+    function buildQrSvg(fillColor) {
+      const size = 21;
+      const m = Array.from({ length: size }, () => Array(size).fill(0));
+      const finder = (r0, c0) => {
+        for (let r = 0; r < 7; r++) {
+          for (let c = 0; c < 7; c++) {
+            const border = r === 0 || r === 6 || c === 0 || c === 6;
+            const center = r >= 2 && r <= 4 && c >= 2 && c <= 4;
+            m[r0 + r][c0 + c] = border || center ? 1 : 0;
+          }
+        }
+      };
+      finder(0, 0);
+      finder(0, size - 7);
+      finder(size - 7, 0);
+      for (let i = 8; i < size - 8; i++) {
+        m[6][i] = i % 2 === 0 ? 1 : 0;
+        m[i][6] = i % 2 === 0 ? 1 : 0;
+      }
+      let seed = 4219;
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          const skip = (r < 8 && c < 8) || (r < 8 && c >= size - 8) || (r >= size - 8 && c < 8);
+          if (skip || r === 6 || c === 6) continue;
+          seed = (seed * 16807) % 2147483647;
+          m[r][c] = (seed % 10) > 4 ? 1 : 0;
+        }
+      }
+      let rects = '';
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          if (m[r][c]) rects += `<rect x="${c}" y="${r}" width="1" height="1" fill="${fillColor}"/>`;
+        }
+      }
+      return `<svg viewBox="0 0 21 21" width="96" height="96" shape-rendering="crispEdges" aria-label="Dynamic QR Code">${rects}</svg>`;
+    }
+
+    function renderChromeControls(t) {
+      document.documentElement.style.setProperty('--canvas-bg', t.canvasBg);
+      document.documentElement.style.setProperty('--canvas-dot', t.canvasDot);
+      document.documentElement.style.setProperty('--page-ink', t.pageInk);
+      document.documentElement.style.setProperty('--canvas-glow', t.id === 'obsidian-dark' ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.72)');
+
+      metaThemeName.textContent = t.name;
+      metaFontSpec.textContent = t.fontSpec;
+
+      btnSaveVcf.style.backgroundColor = t.ctaBg;
+      btnSaveVcf.style.color = t.ctaInk;
+
+      const isPastel = activePack === 'pastel';
+      packPastelBtn.className = isPastel
+        ? 't-cap-sb px-3 py-1.5 rounded-[6px] bg-white text-slate-950 shadow-sm transition'
+        : 't-cap-sb px-3 py-1.5 rounded-[6px] opacity-75 hover:opacity-100 transition';
+      packDefaultBtn.className = !isPastel
+        ? 't-cap-sb px-3 py-1.5 rounded-[6px] bg-white text-slate-950 shadow-sm transition'
+        : 't-cap-sb px-3 py-1.5 rounded-[6px] opacity-75 hover:opacity-100 transition';
+
+      const isPersonal = activeMode === 'personal';
+      modePersonalBtn.className = isPersonal
+        ? 't-cap-sb px-3 py-1.5 rounded-[6px] bg-white text-slate-950 shadow-sm transition'
+        : 't-cap-sb px-3 py-1.5 rounded-[6px] opacity-75 hover:opacity-100 transition';
+      modeBusinessBtn.className = !isPersonal
+        ? 't-cap-sb px-3 py-1.5 rounded-[6px] bg-white text-slate-950 shadow-sm transition'
+        : 't-cap-sb px-3 py-1.5 rounded-[6px] opacity-75 hover:opacity-100 transition';
+
+      themePillsEl.innerHTML = PACK_THEMES[activePack].map((id) => {
+        const item = THEMES[id];
+        const active = id === activeThemeId;
+        return `
+          <button
+            type="button"
+            data-theme-id="${item.id}"
+            class="t-cap-sb shrink-0 px-3 py-1.5 rounded-full border inline-flex items-center gap-2 transition ${active ? 'bg-slate-950 text-white border-slate-950 shadow-sm' : 'bg-white/85 text-slate-800 border-black/10 hover:bg-white'}"
+          >
+            <span class="w-2.5 h-2.5 rounded-full border border-black/15" style="background-color:${item.swatch};"></span>
+            <span>${item.name}</span>
+          </button>
+        `;
+      }).join('');
+
+      themePillsEl.querySelectorAll('[data-theme-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeThemeId = btn.dataset.themeId;
+          renderCardFaces();
+          requestAnimationFrame(() => renderThickness());
+          showToast(`Tema aktif: ${THEMES[activeThemeId].name}`);
+        });
+      });
+    }
+
+    function renderCardFaces() {
+      const t = THEMES[activeThemeId];
+      renderChromeControls(t);
+
+      const radiusStyle = `border-radius:${t.cardRadius}px; background-color:${t.cardBg}; border:1px solid ${t.border}; color:${t.ink};`;
+      const innerRad = `${t.innerRadius}px`;
+
+      if (activeMode === 'personal') {
+        const f = cardData.personal.front;
+        const b = cardData.personal.back;
+
+        const tagsHtml = f.tags.slice(0, 3).map((tag, idx) => {
+          const iconHtml = t.isPastel ? `<span style="color:${t.accent};">${ICONS[t.iconPack].tagIcons[idx]}</span>` : '';
+          return `
+            <span class="t-cap-sb inline-flex items-center gap-1.5 px-2.5 py-1" style="background-color:${t.chipBg}; color:${t.ink}; border:1px solid ${t.border}; border-radius:${innerRad};">
+              ${iconHtml}
+              <span>${tag}</span>
+            </span>
+          `;
+        }).join('');
+
+        const charmBadgeHtml = t.isPastel
+          ? `<span class="absolute -bottom-1 -right-1 w-6 h-6 rounded-full flex items-center justify-center shadow-sm" style="background-color:${t.charmBg}; border:1.5px solid ${t.border}; color:${t.accent};" aria-hidden="true">${ICONS[t.iconPack].charm('w-3.5 h-3.5')}</span>`
+          : '';
+
+        const affiliationIcon = t.isPastel
+          ? `<span class="shrink-0" style="color:${t.accent};">${ICONS[t.iconPack].charm('w-3 h-3')}</span>`
+          : `<span class="shrink-0" style="color:${t.muted};">${ICONS.geo.pin('w-3 h-3')}</span>`;
+
+        frontEl.className = `card-face card-face-front ${t.fontBody}`;
+        frontEl.style.cssText = radiusStyle;
+        frontEl.innerHTML = `
+          <div class="h-[108px] w-full shrink-0 ${t.motifClass}" style="background-color:${t.surfaceBg}; border-bottom:1px solid ${t.border};"></div>
+          <div class="flex-1 p-[20px] pt-0 flex flex-col justify-between">
+            <div>
+              <div class="relative z-10 -mt-[36px] w-[72px] h-[72px]">
+                <div class="w-full h-full rounded-full overflow-hidden" style="border:3px solid ${t.cardBg}; box-shadow:0 0 0 1px ${t.border}; background-color:${t.surfaceBg};">
+                  <img src="${f.avatar_url}" alt="${f.display_name}" class="w-full h-full object-cover" onerror="this.style.display='none';">
+                </div>
+                ${charmBadgeHtml}
+              </div>
+              <div class="mt-4">
+                <h1 class="t-display ${t.fontDisplay} truncate" style="color:${t.ink};">${f.display_name}</h1>
+                <p class="t-mono ${t.fontMeta} mt-1.5 truncate" style="color:${t.muted};">${f.handle}</p>
+                <p class="t-body-sb mt-3" style="color:${t.accent};">${f.headline}</p>
+                <p class="t-caption mt-1.5 flex items-center gap-1.5 truncate" style="color:${t.muted};">
+                  ${affiliationIcon}
+                  <span class="truncate">${f.affiliation}</span>
+                </p>
+              </div>
+            </div>
+            <div class="pt-3.5 flex flex-wrap gap-1.5" style="border-top:1px solid ${t.border};">
+              ${tagsHtml}
+            </div>
+          </div>
+        `;
+
+        const linksHtml = b.featured_links.map((link) => {
+          const leadingIcon = t.isPastel ? ICONS[t.iconPack].links[link.kind] : ICONS.geo[link.kind]('w-4 h-4 shrink-0');
+          if (link.primary) {
+            return `
+              <a href="${link.url}" class="card-action min-h-[48px] px-3.5 flex items-center justify-between gap-2.5 transition hover:opacity-90" style="background-color:${t.ctaBg}; color:${t.ctaInk}; border-radius:${innerRad};">
+                <span class="flex items-center gap-2.5 min-w-0">
+                  ${leadingIcon}
+                  <span class="t-body-md truncate">${link.title}</span>
+                </span>
+                <span class="t-body-md shrink-0" aria-hidden="true">↗</span>
+              </a>
+            `;
+          }
+          return `
+            <a href="${link.url}" class="card-action min-h-[44px] px-3.5 flex items-center justify-between gap-2.5 transition hover:opacity-80" style="background-color:${t.cardBg}; color:${t.ink}; border:1px solid ${t.border}; border-radius:${innerRad};">
+              <span class="flex items-center gap-2.5 min-w-0">
+                <span style="color:${t.accent};">${leadingIcon}</span>
+                <span class="t-body-sb truncate">${link.title}</span>
+              </span>
+              <span class="t-body shrink-0" style="color:${t.muted};" aria-hidden="true">↗</span>
+            </a>
+          `;
+        }).join('');
+
+        const socialsHtml = b.socials.map((soc) => {
+          const iconSvg = (soc.id === 'email' && t.id === 'strawberry-milk') ? ICONS.socials.emailHeart : ICONS.socials[soc.id];
+          const btnRadius = t.isPastel ? '9999px' : innerRad;
+          return `
+            <a href="${soc.url}" aria-label="${soc.label}" title="${soc.label}" class="card-action w-[40px] h-[40px] shrink-0 flex items-center justify-center transition hover:opacity-75" style="border:1px solid ${t.border}; border-radius:${btnRadius}; color:${t.ink}; background-color:${t.isPastel ? t.chipBg : t.cardBg};">
+              ${iconSvg}
+            </a>
+          `;
+        }).join('');
+
+        backEl.className = `card-face card-face-back p-[20px] justify-between ${t.fontBody}`;
+        backEl.style.cssText = radiusStyle;
+        backEl.innerHTML = `
+          <div class="flex flex-col gap-4">
+            <p class="t-body" style="color:${t.muted};">${b.bio}</p>
+            <div class="flex flex-col gap-2">${linksHtml}</div>
+            <div class="flex items-center justify-between gap-1.5 pt-1">${socialsHtml}</div>
+          </div>
+          <div class="pt-3 flex items-center justify-end" style="border-top:1px solid ${t.border};">
+            <button id="btn-switch-business" type="button" class="card-action t-cap-sb hover:underline py-1" style="color:${t.muted};">
+              ${b.switch_card_link}
+            </button>
+          </div>
+        `;
+      } else {
+        const f = cardData.business.front;
+        const b = cardData.business.back;
+
+        const charmBadgeHtml = t.isPastel
+          ? `<span class="absolute -bottom-1 -right-1 w-6 h-6 rounded-full flex items-center justify-center shadow-sm" style="background-color:${t.charmBg}; border:1.5px solid ${t.border}; color:${t.accent};" aria-hidden="true">${ICONS[t.iconPack].charm('w-3.5 h-3.5')}</span>`
+          : '';
+
+        frontEl.className = `card-face card-face-front !flex-row ${t.fontBody}`;
+        frontEl.style.cssText = radiusStyle;
+        frontEl.innerHTML = `
+          <div class="w-[33%] shrink-0 flex flex-col items-center justify-center gap-3 p-4 ${t.motifClass}" style="background-color:${t.surfaceBg}; border-right:1px solid ${t.border};">
+            <div class="relative w-[72px] h-[72px]">
+              <div class="w-full h-full rounded-full overflow-hidden" style="border:3px solid ${t.cardBg}; box-shadow:0 0 0 1px ${t.border};">
+                <img src="${f.avatar_url}" alt="${f.display_name}" class="w-full h-full object-cover" onerror="this.style.display='none';">
+              </div>
+              ${charmBadgeHtml}
+            </div>
+            <span class="t-mono ${t.fontMeta} uppercase px-2.5 py-1" style="background-color:${t.cardBg}; color:${t.ink}; border:1px solid ${t.border}; border-radius:${innerRad};">
+              ${f.monogram}
+            </span>
+          </div>
+          <div class="flex-1 min-w-0 p-[20px] flex flex-col justify-between">
+            <div class="my-auto">
+              <h1 class="t-display ${t.fontDisplay} truncate" style="color:${t.ink};">${f.display_name}</h1>
+              <p class="t-body-sb mt-2 truncate" style="color:${t.accent};">${f.headline}</p>
+              <p class="t-caption mt-1 truncate" style="color:${t.muted};">${f.company}</p>
+            </div>
+            <div class="pt-3" style="border-top:1px solid ${t.border};">
+              <p class="t-mono ${t.fontMeta} truncate" style="color:${t.muted};">${f.meta_footer}</p>
+            </div>
+          </div>
+        `;
+
+        const channelsHtml = b.direct_channels.map((ch, idx) => {
+          const leadingIcon = t.isPastel ? ICONS[t.iconPack].channels[ch.kind] : ICONS.geo[ch.kind]('w-4 h-4 shrink-0');
+          return `
+            <a href="${ch.href}" target="${ch.href.startsWith('http') ? '_blank' : '_self'}" rel="noopener" class="card-action min-h-[44px] flex items-center justify-between gap-2.5 transition hover:opacity-75" style="${idx > 0 ? `border-top:1px solid ${t.border};` : ''}">
+              <span class="min-w-0 flex items-center gap-2.5">
+                <span style="color:${t.accent};">${leadingIcon}</span>
+                <span class="t-mono ${t.fontMeta} uppercase w-[32px] shrink-0" style="color:${t.muted};">${ch.label}</span>
+                <span class="t-body-sb truncate" style="color:${t.ink};">${ch.value}</span>
+              </span>
+              <span class="t-body shrink-0" style="color:${t.muted};" aria-hidden="true">↗</span>
+            </a>
+          `;
+        }).join('');
+
+        backEl.className = `card-face card-face-back !flex-row ${t.fontBody}`;
+        backEl.style.cssText = radiusStyle;
+        backEl.innerHTML = `
+          <div class="w-[33%] shrink-0 flex flex-col items-center justify-center gap-2.5 p-3 ${t.motifClass}" style="background-color:${t.surfaceBg}; border-right:1px solid ${t.border};">
+            <div class="p-[10px] shrink-0" style="background-color:#FFFFFF; border-radius:${innerRad};">
+              ${buildQrSvg(t.qrFill)}
+            </div>
+            <span class="t-mono ${t.fontMeta} text-center truncate max-w-full" style="color:${t.muted};">${b.qr_slug}</span>
+          </div>
+          <div class="flex-1 min-w-0 p-[20px] flex flex-col justify-between">
+            <div class="flex flex-col">${channelsHtml}</div>
+            <div class="pt-3 flex items-center justify-between" style="border-top:1px solid ${t.border};">
+              <button id="btn-switch-personal" type="button" class="card-action t-cap-sb hover:underline py-1" style="color:${t.muted};">
+                ${b.switch_card_link}
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
+      bindCardActions();
+    }
+
+    function bindCardActions() {
+      const switchBiz = document.getElementById('btn-switch-business');
+      if (switchBiz) {
+        switchBiz.addEventListener('click', (e) => {
+          e.stopPropagation();
+          setCardMode('business', true);
+          showToast('Beralih ke Business Card');
+        });
+      }
+      const switchPers = document.getElementById('btn-switch-personal');
+      if (switchPers) {
+        switchPers.addEventListener('click', (e) => {
+          e.stopPropagation();
+          setCardMode('personal', true);
+          showToast('Kembali ke Personal Card');
+        });
+      }
+      document.querySelectorAll('.card-action').forEach((el) => {
+        el.addEventListener('pointerdown', (e) => e.stopPropagation());
+        el.addEventListener('click', (e) => {
+          if (el.tagName === 'A' && el.getAttribute('href').startsWith('#')) {
+            e.preventDefault();
+            showToast(`Preview link: ${el.textContent.trim()}`);
+          }
+        });
+      });
+    }
+
+    function createEdgeSegment(x, y, width, height, rotZDeg, color) {
+      const seg = document.createElement('div');
+      seg.className = 'card-edge-seg';
+      seg.style.width = `${width}px`;
+      seg.style.height = `${height}px`;
+      seg.style.backgroundColor = color;
+      seg.style.transform = `translate(-50%, -50%) translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) rotateZ(${rotZDeg.toFixed(2)}deg) rotateX(90deg)`;
+      return seg;
+    }
+
+    function renderThickness() {
+      const t = THEMES[activeThemeId];
+      const half = THICKNESS_PX / 2;
+      const rect = cardEl.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+
+      const halfW = rect.width / 2;
+      const halfH = rect.height / 2;
+      const radius = t.cardRadius;
+      const straightW = Math.max(0, rect.width - radius * 2);
+      const straightH = Math.max(0, rect.height - radius * 2);
+
+      frontEl.style.transform = `translateZ(${half}px)`;
+      backEl.style.transform = `rotateY(180deg) translateZ(${half}px)`;
+
+      edgesContainer.innerHTML = '';
+      edgesContainer.appendChild(createEdgeSegment(0, -halfH, straightW, THICKNESS_PX, 0, t.edgeTop));
+      edgesContainer.appendChild(createEdgeSegment(0, halfH, straightW, THICKNESS_PX, 0, t.edgeBottom));
+      edgesContainer.appendChild(createEdgeSegment(-halfW, 0, straightH, THICKNESS_PX, 90, t.edgeSide));
+      edgesContainer.appendChild(createEdgeSegment(halfW, 0, straightH, THICKNESS_PX, -90, t.edgeSide));
+
+      const cornerSteps = 10;
+      const dTheta = (Math.PI / 2) / cornerSteps;
+      const segLen = 2 * radius * Math.sin(dTheta / 2) + 0.7;
+      const corners = [
+        { cx: halfW - radius, cy: -halfH + radius, startAngle: -Math.PI / 2, shade: t.edgeTop },
+        { cx: halfW - radius, cy: halfH - radius, startAngle: 0, shade: t.edgeBottom },
+        { cx: -halfW + radius, cy: halfH - radius, startAngle: Math.PI / 2, shade: t.edgeBottom },
+        { cx: -halfW + radius, cy: -halfH + radius, startAngle: Math.PI, shade: t.edgeTop }
+      ];
+
+      corners.forEach(({ cx, cy, startAngle, shade }) => {
+        for (let i = 0; i < cornerSteps; i++) {
+          const theta = startAngle + (i + 0.5) * dTheta;
+          const x = cx + radius * Math.cos(theta);
+          const y = cy + radius * Math.sin(theta);
+          const tangentDeg = (theta + Math.PI / 2) * (180 / Math.PI);
+          edgesContainer.appendChild(createEdgeSegment(x, y, segLen, THICKNESS_PX, tangentDeg, shade));
+        }
+      });
+
+      const sliceCount = Math.ceil(THICKNESS_PX / 1.25);
+      slicesContainer.innerHTML = '';
+      for (let i = 1; i < sliceCount; i++) {
+        const z = -half + (i * THICKNESS_PX) / sliceCount;
+        const slice = document.createElement('div');
+        slice.className = 'card-slice';
+        slice.style.borderRadius = `${radius}px`;
+        slice.style.backgroundColor = t.edgeSide;
+        slice.style.transform = `translateZ(${z.toFixed(2)}px)`;
+        slicesContainer.appendChild(slice);
+      }
+    }
+
+    function applyRotation() {
+      cardEl.style.transform = `rotateX(${rotX.toFixed(1)}deg) rotateY(${rotY.toFixed(1)}deg)`;
+      const normY = ((rotY % 360) + 360) % 360;
+      const isBack = normY > 90 && normY < 270;
+      cardEl.setAttribute('aria-pressed', String(isBack));
+      metaFaceSide.textContent = isBack ? 'BACK' : 'FRONT';
+    }
+
+    function toggleFlip() {
+      const normY = ((rotY % 360) + 360) % 360;
+      const isBack = normY > 90 && normY < 270;
+      const baseTurn = Math.round(rotY / 360) * 360;
+      rotY = isBack ? baseTurn : baseTurn + 180;
+      rotX = 0;
+      cardEl.classList.remove('is-dragging');
+      applyRotation();
+    }
+
+    function snapToNearestFace() {
+      rotY = Math.round(rotY / 180) * 180;
+      rotX = 0;
+      applyRotation();
+    }
+
+    function setPack(pack) {
+      activePack = pack;
+      activeThemeId = PACK_THEMES[pack][0];
+      renderCardFaces();
+      requestAnimationFrame(() => renderThickness());
+      showToast(`Pack aktif: ${pack === 'pastel' ? 'Pastel Pack (Premium)' : 'Default Pack (Freemium)'}`);
+    }
+
+    function setCardMode(mode, resetToFront = false) {
+      activeMode = mode;
+      const isPersonal = mode === 'personal';
+      cardEl.classList.toggle('is-portrait', isPersonal);
+      cardEl.classList.toggle('is-landscape', !isPersonal);
+      renderCardFaces();
+      if (resetToFront) {
+        rotX = 0;
+        rotY = 0;
+        applyRotation();
+      }
+      requestAnimationFrame(() => renderThickness());
+    }
+
+    // Grab & Drag 3D
+    cardEl.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('button, a')) return;
+      isDragging = true;
+      hasMoved = false;
+      startX = e.clientX;
+      startY = e.clientY;
+      startRotX = rotX;
+      startRotY = rotY;
+      cardEl.classList.add('is-dragging');
+      cardEl.setPointerCapture(e.pointerId);
+    });
+
+    cardEl.addEventListener('pointermove', (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      if (Math.abs(dx) > 4 || Math.abs(dy) > 4) hasMoved = true;
+      rotY = startRotY + dx * 0.65;
+      rotX = Math.max(-75, Math.min(75, startRotX - dy * 0.65));
+      applyRotation();
+    });
+
+    function endDrag(e) {
+      if (!isDragging) return;
+      isDragging = false;
+      cardEl.classList.remove('is-dragging');
+      if (cardEl.hasPointerCapture(e.pointerId)) cardEl.releasePointerCapture(e.pointerId);
+      if (!hasMoved) toggleFlip();
+      else snapToNearestFace();
+    }
+
+    cardEl.addEventListener('pointerup', endDrag);
+    cardEl.addEventListener('pointercancel', endDrag);
+    cardEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        toggleFlip();
+      }
+    });
+
+    packPastelBtn.addEventListener('click', () => setPack('pastel'));
+    packDefaultBtn.addEventListener('click', () => setPack('default'));
+    modePersonalBtn.addEventListener('click', () => setCardMode('personal'));
+    modeBusinessBtn.addEventListener('click', () => setCardMode('business'));
+    btnFlip.addEventListener('click', toggleFlip);
+
+    btnSaveVcf.addEventListener('click', () => {
+      const bf = cardData.business.front;
+      const vcard = [
+        'BEGIN:VCARD',
+        'VERSION:3.0',
+        'N:Kusuma;Nadia;;;',
+        `FN:${bf.display_name}`,
+        `ORG:${bf.company}`,
+        `TITLE:${bf.headline}`,
+        'TEL;TYPE=CELL,VOICE:+6281234567890',
+        'EMAIL;TYPE=WORK,INTERNET:nadia@studiokarsa.id',
+        'URL:https://studiokarsa.id',
+        'END:VCARD'
+      ].join('\r\n');
+
+      try {
+        const blob = new Blob([vcard], { type: 'text/vcard;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'nadia-kusuma.vcf';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Saved nadia-kusuma.vcf');
+      } catch (err) {
+        showToast('Unable to save contact');
+      }
+    });
+
+    btnCopyLink.addEventListener('click', () => {
+      const url = activeMode === 'personal' ? 'https://carden.id/nadiakusuma' : 'https://carden.id/b/nadia';
+      try {
+        const input = document.createElement('input');
+        input.value = url;
+        document.body.appendChild(input);
+        input.select();
+        document.execCommand('copy');
+        document.body.removeChild(input);
+        showToast(`Copied ${url}`);
+      } catch (err) {
+        showToast(url);
+      }
+    });
+
+    const ro = new ResizeObserver(() => renderThickness());
+    ro.observe(cardEl);
+
+    renderCardFaces();
+    renderThickness();
+    applyRotation();
+  </script>
+</body>
+</html>

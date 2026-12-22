@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cardén — Final Content &amp; Visual Standard (v1.1 · Iconography Restored)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600&family=Quicksand:wght@600;700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      background-color: #F4F5F7;
+      color: #111827;
+      font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
+    }
+
+    .font-inter { font-family: 'Inter', ui-sans-serif, system-ui, sans-serif; }
+    .font-mono-jb { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+    .font-fraunces { font-family: 'Fraunces', Georgia, serif; }
+    .font-jakarta { font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif; }
+    .font-quicksand { font-family: 'Quicksand', ui-sans-serif, system-ui, sans-serif; }
+
+    /* Rigid 5-Level Typography Scale: 20px, 13px, 12px, 11px, 10px */
+    .t-display { font-size: 20px; line-height: 1.15; letter-spacing: -0.025em; font-weight: 600; }
+    .t-body-md { font-size: 13px; line-height: 1.35; letter-spacing: -0.01em; font-weight: 500; }
+    .t-body    { font-size: 12px; line-height: 1.45; letter-spacing: 0; font-weight: 400; }
+    .t-body-sb { font-size: 12px; line-height: 1.45; letter-spacing: 0; font-weight: 500; }
+    .t-caption { font-size: 11px; line-height: 1.30; letter-spacing: 0; font-weight: 400; }
+    .t-cap-sb  { font-size: 11px; line-height: 1.30; letter-spacing: 0; font-weight: 500; }
+    .t-mono    { font-size: 10px; line-height: 1.20; letter-spacing: 0.06em; font-weight: 500; }
+
+    /* Pastel Pack Banner & Left-Rail Motifs (never placed on text areas or QR quiet zone) */
+    .motif-polka-strawberry {
+      background-image: radial-gradient(rgba(89, 28, 51, 0.13) 1.4px, transparent 1.4px);
+      background-size: 14px 14px;
+    }
+
+    .motif-gingham-matcha {
+      background-image:
+        linear-gradient(90deg, rgba(35, 59, 44, 0.06) 50%, transparent 50%),
+        linear-gradient(rgba(35, 59, 44, 0.06) 50%, transparent 50%);
+      background-size: 18px 18px;
+    }
+
+    .motif-starry-lavender {
+      background-image:
+        radial-gradient(rgba(49, 31, 84, 0.14) 1.2px, transparent 1.2px),
+        radial-gradient(rgba(255, 243, 196, 0.85) 1.5px, transparent 1.5px);
+      background-size: 20px 20px, 28px 28px;
+      background-position: 0 0, 10px 10px;
+    }
+
+    .cards-scroll::-webkit-scrollbar { height: 6px; }
+    .cards-scroll::-webkit-scrollbar-track { background: transparent; }
+    .cards-scroll::-webkit-scrollbar-thumb { background: #D4D4D8; border-radius: 3px; }
+  </style>
+</head>
+<body class="min-h-screen py-10 px-4 sm:px-6 lg:px-8">
+
+  <div class="max-w-[1540px] mx-auto">
+
+    <!-- Top Header & Pack Switcher -->
+    <header class="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 border-b border-zinc-200">
+      <div class="max-w-2xl">
+        <div class="flex flex-wrap items-center gap-2 mb-2">
+          <span class="t-mono font-mono-jb uppercase px-2 py-1 rounded-[4px] bg-zinc-950 text-white">v1.1 Standard</span>
+          <span class="t-mono font-mono-jb uppercase text-zinc-500">Iconography Restored · Layout-Agnostic Contract</span>
+        </div>
+        <h1 class="t-display text-zinc-950">Cardén — Final Content &amp; Visual Standard (v1.1)</h1>
+        <p class="t-body text-zinc-600 mt-2">
+          Satu objek JSON <code>cardData</code> yang identik dirender ke 6 tema produksi. Memadukan <strong>ikon SVG kustom yang manis &amp; ekspresif</strong> untuk <em>Pastel Pack (Premium)</em> dan <strong>ikon geometris utilitarian 1.5px</strong> untuk <em>Default Pack (Freemium)</em> tanpa melanggar ergonomi sentuh &ge;44px maupun kontras WCAG 2.2.
+        </p>
+      </div>
+
+      <!-- Pack Switcher Tabs (Pastel Pack active by default) -->
+      <nav class="inline-flex p-1 rounded-[8px] bg-zinc-200/80 border border-zinc-300/70 self-start md:self-auto" role="tablist" aria-label="Theme Pack Switcher">
+        <button id="tab-pastel" type="button" role="tab" aria-selected="true" class="t-body-sb px-4 py-2 rounded-[6px] transition">
+          Pastel Pack (Premium)
+        </button>
+        <button id="tab-default" type="button" role="tab" aria-selected="false" class="t-body-sb px-4 py-2 rounded-[6px] transition">
+          Default Pack (Freemium)
+        </button>
+      </nav>
+    </header>
+
+    <!-- Main Showcase Grid (3 Themes Vertically Stacked, 4 Faces Side-by-Side) -->
+    <main id="showcase-container" class="mt-8 flex flex-col gap-10"></main>
+
+    <!-- Specification Reference Table -->
+    <section class="mt-12 bg-white border border-zinc-200 rounded-[12px] overflow-hidden">
+      <div class="px-5 py-4 border-b border-zinc-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-zinc-50">
+        <div>
+          <p class="t-mono font-mono-jb uppercase text-zinc-500">System Specification v1.1</p>
+          <h2 class="t-body-md text-zinc-950 mt-0.5">Iconography Tiering &amp; Locked Ergonomic Metrics</h2>
+        </div>
+        <span class="t-mono font-mono-jb text-zinc-500">WCAG 2.2 &ge;4.5:1 · ISO/IEC 18004 · Fitts &amp; Hick</span>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-zinc-200 bg-zinc-50/50">
+              <th class="t-mono font-mono-jb uppercase text-zinc-500 px-5 py-3">Layer / Spec</th>
+              <th class="t-mono font-mono-jb uppercase text-zinc-500 px-5 py-3">Default Pack (Freemium)</th>
+              <th class="t-mono font-mono-jb uppercase text-zinc-500 px-5 py-3">Pastel Pack (Premium)</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-zinc-200">
+            <tr>
+              <td class="t-body-sb text-zinc-950 px-5 py-3">Iconography System</td>
+              <td class="t-body text-zinc-600 px-5 py-3">Utilitarian 1.5px-stroke geometric SVGs (map-pin, link category, socials, tel/mail/web). Zero decorative charms.</td>
+              <td class="t-body text-zinc-600 px-5 py-3">Theme-matched cute custom SVGs (ribbon/strawberry/heart, clover/daisy/teacup, cloud/moon/stars) + charm badge on avatar/monogram.</td>
+            </tr>
+            <tr>
+              <td class="t-body-sb text-zinc-950 px-5 py-3">Surface &amp; Geometry</td>
+              <td class="t-body text-zinc-600 px-5 py-3">Matte solid surfaces, 1px hairline borders, 12px card radius, 6px inner controls.</td>
+              <td class="t-body text-zinc-600 px-5 py-3">Subtle banner/rail motifs only (polka, gingham, starry), 18–20px card radius, 10–12px rounded controls.</td>
+            </tr>
+            <tr>
+              <td class="t-body-sb text-zinc-950 px-5 py-3">Typography (Max 2 Fonts)</td>
+              <td class="t-body text-zinc-600 px-5 py-3"><code>Inter</code> + <code>JetBrains Mono</code>. Strict 5-level scale: 20 / 13 / 12 / 11 / 10px.</td>
+              <td class="t-body text-zinc-600 px-5 py-3"><code>Fraunces</code> or <code>Quicksand</code> + <code>Plus Jakarta Sans</code>. Same strict 5-level scale.</td>
+            </tr>
+            <tr>
+              <td class="t-body-sb text-zinc-950 px-5 py-3">Touch &amp; QR Ergonomics</td>
+              <td class="t-body text-zinc-600 px-5 py-3" colspan="2">
+                Personal Front/Back <code>276&times;438px</code> · Business Front/Back <code>438&times;276px</code> · Uniform <code>20px</code> padding · Primary link <code>&ge;48px</code>, Secondary links &amp; 3 Business channels <code>&ge;42–44px</code>, 5 Social buttons <code>40&times;40px</code> · QR <code>96&times;96px</code> inside pure <code>#FFFFFF</code> box with <code>10px</code> (&ge;4-module) quiet zone.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    /**
+     * Single Layout-Agnostic Content Contract (100% identical across all 6 themes).
+     */
+    const cardData = {
+      personal: {
+        front: {
+          avatar_url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=300&q=80',
+          display_name: 'Nadia Kusuma',
+          handle: '@nadiakusuma',
+          headline: 'Creative Director & Brand Strategist',
+          affiliation: 'Studio Karsa · Jakarta',
+          tags: ['Branding', 'Art Direction', 'Campaigns']
+        },
+        back: {
+          bio: 'Helping boutique brands craft warm, memorable visual identities from Jakarta.',
+          featured_links: [
+            { title: 'Rate Card & Portfolio 2026', url: '#portfolio', primary: true, kind: 'portfolio' },
+            { title: 'Book a 1-on-1 Brand Session', url: '#booking', primary: false, kind: 'calendar' },
+            { title: 'Download Brand Kit Guide', url: '#guide', primary: false, kind: 'download' }
+          ],
+          socials: [
+            { id: 'instagram', label: 'Instagram', url: '#instagram' },
+            { id: 'tiktok', label: 'TikTok', url: '#tiktok' },
+            { id: 'linkedin', label: 'LinkedIn', url: '#linkedin' },
+            { id: 'youtube', label: 'YouTube', url: '#youtube' },
+            { id: 'email', label: 'Email', url: 'mailto:nadia@studiokarsa.id' }
+          ],
+          switch_card_link: 'Business Card →'
+        }
+      },
+      business: {
+        front: {
+          avatar_url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=300&q=80',
+          monogram: 'SK',
+          display_name: 'Nadia Kusuma',
+          headline: 'Creative Director',
+          company: 'Studio Karsa',
+          meta_footer: 'Jakarta, ID · studiokarsa.id'
+        },
+        back: {
+          qr_slug: 'carden.id/nadia',
+          direct_channels: [
+            { kind: 'phone', label: 'TEL', value: '+62 812-3456-7890', href: 'tel:+6281234567890' },
+            { kind: 'email', label: 'MAIL', value: 'nadia@studiokarsa.id', href: 'mailto:nadia@studiokarsa.id' },
+            { kind: 'web', label: 'WEB', value: 'studiokarsa.id', href: 'https://studiokarsa.id' }
+          ],
+          switch_card_link: '← Personal Card'
+        }
+      }
+    };
+
+    /**
+     * Inline SVG Icon Library — Utilitarian (Default Pack) + Cute Theme-Matched (Pastel Pack).
+     */
+    const ICONS = {
+      // --- Utilitarian 1.5px-stroke geometric SVGs (Default Pack) ---
+      geo: {
+        pin: (cls = 'w-3.5 h-3.5') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>`,
+        portfolio: (cls = 'w-4 h-4') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/><path d="M9 10v10"/></svg>`,
+        calendar: (cls = 'w-4 h-4') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>`,
+        download: (cls = 'w-4 h-4') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>`,
+        phone: (cls = 'w-4 h-4') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>`,
+        email: (cls = 'w-4 h-4') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 7L2 7"/></svg>`,
+        web: (cls = 'w-4 h-4') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>`
+      },
+
+      // --- Shared crisp social SVGs ---
+      socials: {
+        instagram: '<svg class="w-[17px] h-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="0.8" fill="currentColor" stroke="none"/></svg>',
+        tiktok: '<svg class="w-[17px] h-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12a4 4 0 1 0 4 4V4a5 5 0 0 0 5 5"/></svg>',
+        linkedin: '<svg class="w-[17px] h-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-4 0v7h-4v-7a6 6 0 0 1 6-6z"/><rect x="2" y="9" width="4" height="12"/><circle cx="4" cy="4" r="2"/></svg>',
+        youtube: '<svg class="w-[17px] h-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="4"/><polygon points="10 9 15 12 10 15 10 9" fill="currentColor" stroke="none"/></svg>',
+        email: '<svg class="w-[17px] h-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 7L2 7"/></svg>',
+        emailHeart: '<svg class="w-[17px] h-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 6 9-6"/><path d="M12 14.8c-.9-.9-2.2-.9-2.7-.1-.5.8-.2 1.9.7 2.6L12 19l2-1.7c.9-.7 1.2-1.8.7-2.6-.5-.8-1.8-.8-2.7.1Z" fill="currentColor" stroke="none"/></svg>'
+      },
+
+      // --- Cute Custom SVGs for Strawberry Milk ---
+      strawberry: {
+        charm: (cls = 'w-3.5 h-3.5') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 11c-2.5-3.5-7.5-4.5-8.5-1.5S6 15 12 12c6 3 9.5-.5 8.5-2.5S14.5 7.5 12 11Z" fill="currentColor" fill-opacity="0.2"/><path d="M12 12 8.5 19M12 12l3.5 7"/><circle cx="12" cy="11.5" r="1.6" fill="currentColor"/></svg>`,
+        tagIcons: [
+          `<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35 10.55 20C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35Z"/></svg>`,
+          `<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 14.4 9.6 22 12 14.4 14.4 12 22 9.6 14.4 2 12 9.6 9.6 12 2Z"/></svg>`,
+          `<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20c-4 0-6.5-3.8-6.5-7.5C5.5 9.2 8 7.5 12 7.5s6.5 1.7 6.5 5c0 3.7-2.5 7.5-6.5 7.5Z" fill="currentColor" fill-opacity="0.18"/><path d="M9 7.5C9.5 5.5 11 4.5 12 4.5s2.5 1 3 3"/><circle cx="10" cy="12" r="0.8" fill="currentColor" stroke="none"/><circle cx="14" cy="12" r="0.8" fill="currentColor" stroke="none"/><circle cx="12" cy="15.5" r="0.8" fill="currentColor" stroke="none"/></svg>`
+        ],
+        links: {
+          portfolio: `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 11c-2.5-3.5-7.5-4.5-8.5-1.5S6 15 12 12c6 3 9.5-.5 8.5-2.5S14.5 7.5 12 11Z"/><path d="M12 12 8.5 19M12 12l3.5 7"/></svg>`,
+          calendar: `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21.35 10.55 20C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35Z"/></svg>`,
+          download: `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 14.2 9.8 21 12 14.2 14.2 12 21 9.8 14.2 3 12 9.8 9.8 12 3Z"/></svg>`
+        },
+        channels: {
+          phone: `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>`,
+          email: `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 6 9-6"/></svg>`,
+          web: `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 14.2 9.8 21 12 14.2 14.2 12 21 9.8 14.2 3 12 9.8 9.8 12 3Z"/></svg>`
+        }
+      },
+
+      // --- Cute Custom SVGs for Matcha & Butter ---
+      matcha: {
+        charm: (cls = 'w-3.5 h-3.5') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="3.5" fill="currentColor" fill-opacity="0.2"/><circle cx="15" cy="9" r="3.5" fill="currentColor" fill-opacity="0.2"/><circle cx="9" cy="15" r="3.5" fill="currentColor" fill-opacity="0.2"/><circle cx="15" cy="15" r="3.5" fill="currentColor" fill-opacity="0.2"/><path d="M12 15v6"/></svg>`,
+        tagIcons: [
+          `<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>`,
+          `<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" fill="currentColor" fill-opacity="0.18"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>`,
+          `<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l7.1-1.01L12 2z"/></svg>`
+        ],
+        links: {
+          portfolio: `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><path d="M6 2v3M10 2v3M14 2v3"/></svg>`,
+          calendar: `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2.5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>`,
+          download: `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>`
+        },
+        channels: {
+          phone: `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>`,
+          email: `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 6 9-6"/></svg>`,
+          web: `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2.5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>`
+        }
+      },
+
+      // --- Cute Custom SVGs for Lavender Cloud ---
+      lavender: {
+        charm: (cls = 'w-3.5 h-3.5') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" fill="currentColor" fill-opacity="0.2"/></svg>`,
+        tagIcons: [
+          `<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" fill="currentColor" fill-opacity="0.2"/></svg>`,
+          `<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`,
+          `<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 14.4 9.6 22 12 14.4 14.4 12 22 9.6 14.4 2 12 9.6 9.6 12 2Z"/></svg>`
+        ],
+        links: {
+          portfolio: `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>`,
+          calendar: `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`,
+          download: `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 14.2 9.8 21 12 14.2 14.2 12 21 9.8 14.2 3 12 9.8 9.8 12 3Z"/></svg>`
+        },
+        channels: {
+          phone: `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>`,
+          email: `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 6 9-6"/></svg>`,
+          web: `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`
+        }
+      }
+    };
+
+    /**
+     * 6 Production Themes across Pastel Pack (Premium) and Default Pack (Freemium).
+     */
+    const packs = {
+      pastel: [
+        {
+          id: 'strawberry-milk',
+          isPastel: true,
+          iconPack: 'strawberry',
+          name: 'Strawberry Milk',
+          tier: 'Coquette Minimal · Premium',
+          fontSpec: 'Fraunces + Plus Jakarta Sans',
+          fontDisplay: 'font-fraunces',
+          fontBody: 'font-jakarta',
+          fontMeta: 'font-jakarta',
+          cardRadius: '20px',
+          innerRadius: '12px',
+          stageBg: '#FFF2F6',
+          stageBorder: '#F3D0DC',
+          stageInk: '#591C33',
+          stageMuted: '#85445C',
+          cardBg: '#FFF7F9',
+          surfaceBg: '#FFE4EC',
+          chipBg: '#FFEAF0',
+          motifClass: 'motif-polka-strawberry',
+          ink: '#591C33',
+          accent: '#8E284E',
+          muted: '#7B3E55',
+          border: '#F3CEDB',
+          ctaBg: '#6E1E3B',
+          ctaInk: '#FFF7F9',
+          charmBg: '#FFFFFF',
+          qrFill: '#591C33'
+        },
+        {
+          id: 'matcha-butter',
+          isPastel: true,
+          iconPack: 'matcha',
+          name: 'Matcha & Butter',
+          tier: 'Soft Stationery · Premium',
+          fontSpec: 'Fraunces + Plus Jakarta Sans',
+          fontDisplay: 'font-fraunces',
+          fontBody: 'font-jakarta',
+          fontMeta: 'font-jakarta',
+          cardRadius: '18px',
+          innerRadius: '10px',
+          stageBg: '#F1F5EC',
+          stageBorder: '#CFE0C8',
+          stageInk: '#233B2C',
+          stageMuted: '#4A6353',
+          cardBg: '#FCFBF4',
+          surfaceBg: '#E3F0DF',
+          chipBg: '#FFF3C4',
+          motifClass: 'motif-gingham-matcha',
+          ink: '#233B2C',
+          accent: '#2F573D',
+          muted: '#4A6353',
+          border: '#D0DFC9',
+          ctaBg: '#233B2C',
+          ctaInk: '#FCFBF4',
+          charmBg: '#FFF3C4',
+          qrFill: '#233B2C'
+        },
+        {
+          id: 'lavender-cloud',
+          isPastel: true,
+          iconPack: 'lavender',
+          name: 'Lavender Cloud',
+          tier: 'Dreamy Pastel · Premium',
+          fontSpec: 'Quicksand + Plus Jakarta Sans',
+          fontDisplay: 'font-quicksand',
+          fontBody: 'font-jakarta',
+          fontMeta: 'font-jakarta',
+          cardRadius: '20px',
+          innerRadius: '12px',
+          stageBg: '#F2EEFC',
+          stageBorder: '#D9CCF5',
+          stageInk: '#311F54',
+          stageMuted: '#5D4A82',
+          cardBg: '#F9F6FF',
+          surfaceBg: '#E9E0FF',
+          chipBg: '#F2ECFF',
+          motifClass: 'motif-starry-lavender',
+          ink: '#311F54',
+          accent: '#4F3585',
+          muted: '#5D4A82',
+          border: '#D9CCF5',
+          ctaBg: '#412B6E',
+          ctaInk: '#F9F6FF',
+          charmBg: '#FFF3C4',
+          qrFill: '#311F54'
+        }
+      ],
+      default: [
+        {
+          id: 'paper-light',
+          isPastel: false,
+          iconPack: 'geo',
+          name: 'Paper Light',
+          tier: 'Default · Freemium',
+          fontSpec: 'Inter + JetBrains Mono',
+          fontDisplay: 'font-inter',
+          fontBody: 'font-inter',
+          fontMeta: 'font-mono-jb',
+          cardRadius: '12px',
+          innerRadius: '6px',
+          stageBg: '#FFFFFF',
+          stageBorder: '#E5E7EB',
+          stageInk: '#111827',
+          stageMuted: '#4B5563',
+          cardBg: '#FFFFFF',
+          surfaceBg: '#F4F5F7',
+          chipBg: '#F4F5F7',
+          motifClass: '',
+          ink: '#111827',
+          accent: '#1D4ED8',
+          muted: '#4B5563',
+          border: '#E5E7EB',
+          ctaBg: '#111827',
+          ctaInk: '#FFFFFF',
+          charmBg: '#FFFFFF',
+          qrFill: '#111827'
+        },
+        {
+          id: 'obsidian-dark',
+          isPastel: false,
+          iconPack: 'geo',
+          name: 'Obsidian Dark',
+          tier: 'Monochrome Dark · Freemium',
+          fontSpec: 'Inter + JetBrains Mono',
+          fontDisplay: 'font-inter',
+          fontBody: 'font-inter',
+          fontMeta: 'font-mono-jb',
+          cardRadius: '12px',
+          innerRadius: '6px',
+          stageBg: '#0A0B0D',
+          stageBorder: '#262930',
+          stageInk: '#F3F4F6',
+          stageMuted: '#9CA3AF',
+          cardBg: '#111214',
+          surfaceBg: '#1B1D21',
+          chipBg: '#1B1D21',
+          motifClass: '',
+          ink: '#F3F4F6',
+          accent: '#E5E7EB',
+          muted: '#9CA3AF',
+          border: '#262930',
+          ctaBg: '#F3F4F6',
+          ctaInk: '#111214',
+          charmBg: '#111214',
+          qrFill: '#111214'
+        },
+        {
+          id: 'warm-stone',
+          isPastel: false,
+          iconPack: 'geo',
+          name: 'Warm Stone',
+          tier: 'Warm Neutral · Freemium',
+          fontSpec: 'Inter + JetBrains Mono',
+          fontDisplay: 'font-inter',
+          fontBody: 'font-inter',
+          fontMeta: 'font-mono-jb',
+          cardRadius: '12px',
+          innerRadius: '6px',
+          stageBg: '#EFECE6',
+          stageBorder: '#D8D1C5',
+          stageInk: '#27231F',
+          stageMuted: '#5C544C',
+          cardBg: '#F7F4EF',
+          surfaceBg: '#EAE4DA',
+          chipBg: '#EAE4DA',
+          motifClass: '',
+          ink: '#27231F',
+          accent: '#7C4D33',
+          muted: '#5C544C',
+          border: '#D8D1C5',
+          ctaBg: '#27231F',
+          ctaInk: '#F7F4EF',
+          charmBg: '#F7F4EF',
+          qrFill: '#27231F'
+        }
+      ]
+    };
+
+    /**
+     * Generates deterministic crisp SVG QR Code (>=96x96px).
+     */
+    function buildQrSvg(fillColor) {
+      const size = 21;
+      const m = Array.from({ length: size }, () => Array(size).fill(0));
+      const finder = (r0, c0) => {
+        for (let r = 0; r < 7; r++) {
+          for (let c = 0; c < 7; c++) {
+            const border = r === 0 || r === 6 || c === 0 || c === 6;
+            const center = r >= 2 && r <= 4 && c >= 2 && c <= 4;
+            m[r0 + r][c0 + c] = border || center ? 1 : 0;
+          }
+        }
+      };
+      finder(0, 0);
+      finder(0, size - 7);
+      finder(size - 7, 0);
+      for (let i = 8; i < size - 8; i++) {
+        m[6][i] = i % 2 === 0 ? 1 : 0;
+        m[i][6] = i % 2 === 0 ? 1 : 0;
+      }
+      let seed = 4219;
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          const skip = (r < 8 && c < 8) || (r < 8 && c >= size - 8) || (r >= size - 8 && c < 8);
+          if (skip || r === 6 || c === 6) continue;
+          seed = (seed * 16807) % 2147483647;
+          m[r][c] = (seed % 10) > 4 ? 1 : 0;
+        }
+      }
+      let rects = '';
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          if (m[r][c]) rects += `<rect x="${c}" y="${r}" width="1" height="1" fill="${fillColor}"/>`;
+        }
+      }
+      return `<svg viewBox="0 0 21 21" width="96" height="96" shape-rendering="crispEdges" aria-label="Dynamic QR Code">${rects}</svg>`;
+    }
+
+    /**
+     * 1. Personal Front (Balanced Banner · 276px x 438px) — Passive, zero buttons/links.
+     */
+    function renderPersonalFront(t) {
+      const f = cardData.personal.front;
+      const tagsHtml = f.tags.slice(0, 3).map((tag, idx) => {
+        const iconHtml = t.isPastel
+          ? `<span style="color:${t.accent};">${ICONS[t.iconPack].tagIcons[idx]}</span>`
+          : '';
+        return `
+          <span class="t-cap-sb inline-flex items-center gap-1.5 px-2.5 py-1" style="background-color:${t.chipBg}; color:${t.ink}; border:1px solid ${t.border}; border-radius:${t.innerRadius};">
+            ${iconHtml}
+            <span>${tag}</span>
+          </span>
+        `;
+      }).join('');
+
+      const charmBadgeHtml = t.isPastel
+        ? `<span class="absolute -bottom-1 -right-1 w-6 h-6 rounded-full flex items-center justify-center shadow-sm" style="background-color:${t.charmBg}; border:1.5px solid ${t.border}; color:${t.accent};" aria-hidden="true">${ICONS[t.iconPack].charm('w-3.5 h-3.5')}</span>`
+        : '';
+
+      const affiliationIcon = t.isPastel
+        ? `<span class="shrink-0" style="color:${t.accent};">${ICONS[t.iconPack].charm('w-3 h-3')}</span>`
+        : `<span class="shrink-0" style="color:${t.muted};">${ICONS.geo.pin('w-3 h-3')}</span>`;
+
+      return `
+        <article class="shrink-0 w-[276px] h-[438px] flex flex-col overflow-hidden ${t.fontBody}" style="background-color:${t.cardBg}; border:1px solid ${t.border}; border-radius:${t.cardRadius}; color:${t.ink};">
+          <!-- Banner -->
+          <div class="h-[108px] w-full shrink-0 ${t.motifClass}" style="background-color:${t.surfaceBg}; border-bottom:1px solid ${t.border};"></div>
+
+          <!-- Content (20px uniform padding) -->
+          <div class="flex-1 p-[20px] pt-0 flex flex-col justify-between">
+            <div>
+              <!-- 50% overlapping avatar (relative z-10) + optional Pastel charm -->
+              <div class="relative z-10 -mt-[36px] w-[72px] h-[72px]">
+                <div class="w-full h-full rounded-full overflow-hidden" style="border:3px solid ${t.cardBg}; box-shadow:0 0 0 1px ${t.border}; background-color:${t.surfaceBg};">
+                  <img src="${f.avatar_url}" alt="${f.display_name}" class="w-full h-full object-cover" onerror="this.style.display='none';">
+                </div>
+                ${charmBadgeHtml}
+              </div>
+
+              <!-- Identity -->
+              <div class="mt-4">
+                <h3 class="t-display ${t.fontDisplay} truncate" style="color:${t.ink};">${f.display_name}</h3>
+                <p class="t-mono ${t.fontMeta} mt-1.5 truncate" style="color:${t.muted};">${f.handle}</p>
+                <p class="t-body-sb mt-3" style="color:${t.accent};">${f.headline}</p>
+                <p class="t-caption mt-1.5 flex items-center gap-1.5 truncate" style="color:${t.muted};">
+                  ${affiliationIcon}
+                  <span class="truncate">${f.affiliation}</span>
+                </p>
+              </div>
+            </div>
+
+            <!-- Tags (max 3) -->
+            <div class="pt-3.5 flex flex-wrap gap-1.5" style="border-top:1px solid ${t.border};">
+              ${tagsHtml}
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    /**
+     * 2. Personal Back (276px x 438px) — Active Link Hub, >=44px rows, 40x40px social buttons.
+     */
+    function renderPersonalBack(t) {
+      const b = cardData.personal.back;
+
+      const linksHtml = b.featured_links.map((link) => {
+        const leadingIcon = t.isPastel
+          ? ICONS[t.iconPack].links[link.kind]
+          : ICONS.geo[link.kind]('w-4 h-4 shrink-0');
+
+        if (link.primary) {
+          return `
+            <a href="${link.url}" class="min-h-[48px] px-3.5 flex items-center justify-between gap-2.5 transition hover:opacity-90" style="background-color:${t.ctaBg}; color:${t.ctaInk}; border-radius:${t.innerRadius};">
+              <span class="flex items-center gap-2.5 min-w-0">
+                ${leadingIcon}
+                <span class="t-body-md truncate">${link.title}</span>
+              </span>
+              <span class="t-body-md shrink-0" aria-hidden="true">↗</span>
+            </a>
+          `;
+        }
+        return `
+          <a href="${link.url}" class="min-h-[44px] px-3.5 flex items-center justify-between gap-2.5 transition hover:opacity-80" style="background-color:${t.cardBg}; color:${t.ink}; border:1px solid ${t.border}; border-radius:${t.innerRadius};">
+            <span class="flex items-center gap-2.5 min-w-0">
+              <span style="color:${t.accent};">${leadingIcon}</span>
+              <span class="t-body-sb truncate">${link.title}</span>
+            </span>
+            <span class="t-body shrink-0" style="color:${t.muted};" aria-hidden="true">↗</span>
+          </a>
+        `;
+      }).join('');
+
+      const socialsHtml = b.socials.map((soc) => {
+        const iconSvg = (soc.id === 'email' && t.id === 'strawberry-milk')
+          ? ICONS.socials.emailHeart
+          : ICONS.socials[soc.id];
+        const btnRadius = t.isPastel ? '9999px' : t.innerRadius;
+        return `
+          <a href="${soc.url}" aria-label="${soc.label}" title="${soc.label}" class="w-[40px] h-[40px] shrink-0 flex items-center justify-center transition hover:opacity-75" style="border:1px solid ${t.border}; border-radius:${btnRadius}; color:${t.ink}; background-color:${t.isPastel ? t.chipBg : t.cardBg};">
+            ${iconSvg}
+          </a>
+        `;
+      }).join('');
+
+      return `
+        <article class="shrink-0 w-[276px] h-[438px] p-[20px] flex flex-col justify-between overflow-hidden ${t.fontBody}" style="background-color:${t.cardBg}; border:1px solid ${t.border}; border-radius:${t.cardRadius}; color:${t.ink};">
+          <div class="flex flex-col gap-4">
+            <!-- Short Bio (<=90 chars) -->
+            <p class="t-body" style="color:${t.muted};">
+              ${b.bio}
+            </p>
+
+            <!-- 3 Featured Links (1 Primary 48px + 2 Secondary 44px) -->
+            <div class="flex flex-col gap-2">
+              ${linksHtml}
+            </div>
+
+            <!-- 5 Touch-Friendly Social Buttons (40x40px) -->
+            <div class="flex items-center justify-between gap-1.5 pt-1">
+              ${socialsHtml}
+            </div>
+          </div>
+
+          <!-- Subtle Secondary Footer Link -->
+          <div class="pt-3 flex items-center justify-end" style="border-top:1px solid ${t.border};">
+            <a href="#business" class="t-cap-sb hover:underline" style="color:${t.muted};">
+              ${b.switch_card_link}
+            </a>
+          </div>
+        </article>
+      `;
+    }
+
+    /**
+     * 3. Business Front (Left-Rail Split · 438px x 276px).
+     */
+    function renderBusinessFront(t) {
+      const f = cardData.business.front;
+      const charmBadgeHtml = t.isPastel
+        ? `<span class="absolute -bottom-1 -right-1 w-6 h-6 rounded-full flex items-center justify-center shadow-sm" style="background-color:${t.charmBg}; border:1.5px solid ${t.border}; color:${t.accent};" aria-hidden="true">${ICONS[t.iconPack].charm('w-3.5 h-3.5')}</span>`
+        : '';
+
+      return `
+        <article class="shrink-0 w-[438px] h-[276px] flex flex-row overflow-hidden ${t.fontBody}" style="background-color:${t.cardBg}; border:1px solid ${t.border}; border-radius:${t.cardRadius}; color:${t.ink};">
+          <!-- Left Rail (~144px) -->
+          <div class="w-[144px] shrink-0 flex flex-col items-center justify-center gap-3 p-4 ${t.motifClass}" style="background-color:${t.surfaceBg}; border-right:1px solid ${t.border};">
+            <div class="relative w-[76px] h-[76px]">
+              <div class="w-full h-full rounded-full overflow-hidden" style="border:3px solid ${t.cardBg}; box-shadow:0 0 0 1px ${t.border};">
+                <img src="${f.avatar_url}" alt="${f.display_name}" class="w-full h-full object-cover" onerror="this.style.display='none';">
+              </div>
+              ${charmBadgeHtml}
+            </div>
+            <span class="t-mono ${t.fontMeta} uppercase px-2.5 py-1 inline-flex items-center gap-1" style="background-color:${t.cardBg}; color:${t.ink}; border:1px solid ${t.border}; border-radius:${t.innerRadius};">
+              ${f.monogram}
+            </span>
+          </div>
+
+          <!-- Right Content (20px uniform padding) -->
+          <div class="flex-1 min-w-0 p-[20px] flex flex-col justify-between">
+            <div class="my-auto">
+              <h3 class="t-display ${t.fontDisplay} truncate" style="color:${t.ink};">${f.display_name}</h3>
+              <p class="t-body-sb mt-2 truncate" style="color:${t.accent};">${f.headline}</p>
+              <p class="t-caption mt-1 truncate" style="color:${t.muted};">${f.company}</p>
+            </div>
+
+            <div class="pt-3" style="border-top:1px solid ${t.border};">
+              <p class="t-mono ${t.fontMeta} truncate" style="color:${t.muted};">${f.meta_footer}</p>
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    /**
+     * 4. Business Back (Left-Rail Split · 438px x 276px) — ISO QR Quiet Zone + 3 Direct Channels (>=42px).
+     */
+    function renderBusinessBack(t) {
+      const b = cardData.business.back;
+
+      const channelsHtml = b.direct_channels.map((ch, idx) => {
+        const leadingIcon = t.isPastel
+          ? ICONS[t.iconPack].channels[ch.kind]
+          : ICONS.geo[ch.kind]('w-4 h-4 shrink-0');
+
+        return `
+          <a href="${ch.href}" target="${ch.href.startsWith('http') ? '_blank' : '_self'}" rel="noopener" class="min-h-[44px] flex items-center justify-between gap-2.5 transition hover:opacity-75" style="${idx > 0 ? `border-top:1px solid ${t.border};` : ''}">
+            <span class="min-w-0 flex items-center gap-2.5">
+              <span style="color:${t.accent};">${leadingIcon}</span>
+              <span class="t-mono ${t.fontMeta} uppercase w-[32px] shrink-0" style="color:${t.muted};">${ch.label}</span>
+              <span class="t-body-sb truncate" style="color:${t.ink};">${ch.value}</span>
+            </span>
+            <span class="t-body shrink-0" style="color:${t.muted};" aria-hidden="true">↗</span>
+          </a>
+        `;
+      }).join('');
+
+      return `
+        <article class="shrink-0 w-[438px] h-[276px] flex flex-row overflow-hidden ${t.fontBody}" style="background-color:${t.cardBg}; border:1px solid ${t.border}; border-radius:${t.cardRadius}; color:${t.ink};">
+          <!-- Left Rail with Pure Solid White QR Box (>=10px quiet zone) -->
+          <div class="w-[144px] shrink-0 flex flex-col items-center justify-center gap-2.5 p-3 ${t.motifClass}" style="background-color:${t.surfaceBg}; border-right:1px solid ${t.border};">
+            <div class="p-[10px] shrink-0" style="background-color:#FFFFFF; border-radius:${t.innerRadius};">
+              ${buildQrSvg(t.qrFill)}
+            </div>
+            <span class="t-mono ${t.fontMeta} text-center truncate max-w-full" style="color:${t.muted};">${b.qr_slug}</span>
+          </div>
+
+          <!-- Right Content (20px uniform padding, 3 real direct channels) -->
+          <div class="flex-1 min-w-0 p-[20px] flex flex-col justify-between">
+            <div class="flex flex-col">
+              ${channelsHtml}
+            </div>
+
+            <div class="pt-3 flex items-center justify-between" style="border-top:1px solid ${t.border};">
+              <a href="#personal" class="t-cap-sb hover:underline" style="color:${t.muted};">
+                ${b.switch_card_link}
+              </a>
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    /**
+     * Renders a full theme row with all 4 card faces side-by-side.
+     */
+    function renderThemeRow(t) {
+      return `
+        <section class="rounded-[12px] p-5 sm:p-6" style="background-color:${t.stageBg}; border:1px solid ${t.stageBorder};">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-5 mb-6" style="border-bottom:1px solid ${t.stageBorder};">
+            <div class="flex flex-wrap items-center gap-2.5">
+              ${t.isPastel ? `<span style="color:${t.accent};">${ICONS[t.iconPack].charm('w-4 h-4')}</span>` : ''}
+              <h2 class="t-body-md font-semibold" style="color:${t.stageInk};">${t.name}</h2>
+              <span class="t-mono font-mono-jb uppercase px-2 py-0.5 rounded-[4px]" style="border:1px solid ${t.stageBorder}; color:${t.stageMuted};">${t.tier}</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 t-mono font-mono-jb" style="color:${t.stageMuted};">
+              <span>${t.fontSpec}</span>
+              <span>·</span>
+              <span>${t.cardBg} / ${t.ink}</span>
+            </div>
+          </div>
+
+          <div class="cards-scroll flex items-start gap-6 overflow-x-auto pb-2">
+            <div class="flex flex-col gap-2 shrink-0">
+              <span class="t-mono font-mono-jb uppercase" style="color:${t.stageMuted};">01 · Personal Front (276&times;438)</span>
+              ${renderPersonalFront(t)}
+            </div>
+
+            <div class="flex flex-col gap-2 shrink-0">
+              <span class="t-mono font-mono-jb uppercase" style="color:${t.stageMuted};">02 · Personal Back (276&times;438)</span>
+              ${renderPersonalBack(t)}
+            </div>
+
+            <div class="flex flex-col gap-2 shrink-0">
+              <span class="t-mono font-mono-jb uppercase" style="color:${t.stageMuted};">03 · Business Front (438&times;276)</span>
+              ${renderBusinessFront(t)}
+            </div>
+
+            <div class="flex flex-col gap-2 shrink-0">
+              <span class="t-mono font-mono-jb uppercase" style="color:${t.stageMuted};">04 · Business Back (438&times;276)</span>
+              ${renderBusinessBack(t)}
+            </div>
+          </div>
+        </section>
+      `;
+    }
+
+    // Default active tab: Pastel Pack (Premium)
+    let activePack = 'pastel';
+    const container = document.getElementById('showcase-container');
+    const tabPastel = document.getElementById('tab-pastel');
+    const tabDefault = document.getElementById('tab-default');
+
+    function renderActivePack() {
+      const isPastel = activePack === 'pastel';
+      tabPastel.setAttribute('aria-selected', String(isPastel));
+      tabDefault.setAttribute('aria-selected', String(!isPastel));
+
+      tabPastel.className = isPastel
+        ? 't-body-sb px-4 py-2 rounded-[6px] bg-white text-zinc-950 shadow-sm transition'
+        : 't-body-sb px-4 py-2 rounded-[6px] text-zinc-600 hover:text-zinc-950 transition';
+
+      tabDefault.className = !isPastel
+        ? 't-body-sb px-4 py-2 rounded-[6px] bg-white text-zinc-950 shadow-sm transition'
+        : 't-body-sb px-4 py-2 rounded-[6px] text-zinc-600 hover:text-zinc-950 transition';
+
+      container.innerHTML = packs[activePack].map(renderThemeRow).join('');
+    }
+
+    tabPastel.addEventListener('click', () => {
+      activePack = 'pastel';
+      renderActivePack();
+    });
+
+    tabDefault.addEventListener('click', () => {
+      activePack = 'default';
+      renderActivePack();
+    });
+
+    renderActivePack();
+  </script>
+</body>
+</html>
