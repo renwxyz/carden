@@ -321,13 +321,13 @@ export function HomeShowcase() {
   const premiumPromo = getPlanPromoDisplay(activePremiumPlan);
 
   return (
-    <div className="min-h-[100dvh] flex flex-col bg-[#FAFAFA] text-[#111111]">
+    <div className="min-h-[100dvh] flex flex-col bg-[#FAFAFA] text-[#111111] font-jakarta">
       {/* NAVBAR: Fixed 56px, flat architectural hairline, zero badges */}
       <header className="sticky top-0 z-40 bg-[#FAFAFA]/90 backdrop-blur-md border-b border-[#E5E5E5]">
         <div className="max-w-[1040px] mx-auto px-5 sm:px-8 h-14 flex items-center justify-between gap-3">
           <Link
             href="/"
-            className="text-[16px] font-semibold tracking-[-0.02em] text-[#111111] shrink-0"
+            className="text-[17px] sm:text-[18px] font-bold tracking-[-0.03em] text-[#111111] shrink-0"
           >
             Cardén
           </Link>
@@ -349,7 +349,7 @@ export function HomeShowcase() {
             {me ? (
               <Link
                 href={dashboardHref}
-                className="min-h-[36px] px-3.5 rounded-lg bg-[#111111] text-white text-[13px] font-medium inline-flex items-center hover:bg-[#262626] transition"
+                className="min-h-[36px] px-3.5 rounded-lg bg-[#111111] text-white text-[13px] font-semibold inline-flex items-center hover:bg-[#262626] transition"
               >
                 {me.user.role === "admin" ? "Admin" : "Dashboard"}
               </Link>
@@ -363,7 +363,7 @@ export function HomeShowcase() {
                 </Link>
                 <Link
                   href="/register"
-                  className="min-h-[36px] px-3.5 rounded-lg bg-[#111111] text-white text-[13px] font-medium inline-flex items-center hover:bg-[#262626] transition"
+                  className="min-h-[36px] px-3.5 rounded-lg bg-[#111111] text-white text-[13px] font-semibold inline-flex items-center hover:bg-[#262626] transition"
                 >
                   Mulai
                 </Link>
@@ -388,16 +388,15 @@ export function HomeShowcase() {
         }}
       >
         <div className="max-w-[1040px] mx-auto px-5 sm:px-8 pt-10 pb-14 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-10 items-center">
-          {/* Left 5 Cols: Editorial Copy + Claim-Link Hook */}
+          {/* Left 5 Cols: Bold Clean Headline + Warm Professional-Casual Tagline + Claim-Link Hook */}
           <div className="lg:col-span-5 flex flex-col items-center lg:items-start text-center lg:text-left gap-5">
-            <h1 className="text-[32px] sm:text-[40px] lg:text-[48px] font-semibold tracking-[-0.035em] leading-[1.06] max-w-[14ch]">
+            <h1 className="text-[34px] sm:text-[42px] lg:text-[50px] font-bold tracking-[-0.035em] leading-[1.06] max-w-[14ch]">
               Satu kartu untuk semua perkenalan.
             </h1>
 
-            <p className="text-[14px] sm:text-[15px] leading-[1.6] opacity-80 max-w-[40ch]">
-              Satukan profil personal, tautan penting, dan kartu nama
-              profesional Anda dalam satu tautan yang rapi dan langsung siap
-              disimpan ke kontak.
+            <p className="text-[15px] leading-[1.65] font-normal opacity-80 max-w-[40ch]">
+              Kenalkan diri dan bisnis Anda dengan cara yang lebih berkesan.
+              Satu tautan rapi untuk profil, kontak, dan tautan penting Anda.
             </p>
 
             {/* Linktree-Inspired Claim Username / Slug Input */}
@@ -425,7 +424,7 @@ export function HomeShowcase() {
 
               <button
                 type="submit"
-                className="min-h-[44px] px-5 rounded-lg text-[13px] font-semibold shrink-0 transition hover:opacity-90 cursor-pointer"
+                className="min-h-[44px] px-5 rounded-lg text-[14px] font-semibold tracking-[-0.01em] shrink-0 transition hover:opacity-90 cursor-pointer"
                 style={{ backgroundColor: t.cta_bg, color: t.cta_ink }}
               >
                 {me ? "Buat Kartu" : "Klaim Gratis"}
@@ -503,10 +502,10 @@ export function HomeShowcase() {
       <section className="w-full bg-[#FAFAFA] border-b border-[#E5E5E5]">
         <div className="max-w-[1040px] mx-auto px-5 sm:px-8 py-16 lg:py-24 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
           <div className="lg:col-span-4 lg:sticky lg:top-24">
-            <p className="font-mono-jb text-[11px] uppercase tracking-[0.12em] text-[#737373]">
+            <p className="font-mono-jb text-[11px] font-medium uppercase tracking-[0.12em] text-[#737373]">
               Mengapa Cardén
             </p>
-            <h2 className="mt-3 text-[24px] sm:text-[32px] font-semibold tracking-[-0.03em] leading-[1.12] text-[#111111]">
+            <h2 className="mt-3 text-[26px] sm:text-[34px] font-bold tracking-[-0.03em] leading-[1.12] text-[#111111]">
               Lebih berkesan dari sekadar daftar tautan.
             </h2>
           </div>
@@ -517,14 +516,14 @@ export function HomeShowcase() {
                 key={item.num}
                 className="py-6 sm:py-7 grid grid-cols-1 sm:grid-cols-12 gap-2 sm:gap-6 items-baseline"
               >
-                <span className="sm:col-span-2 font-mono-jb text-[12px] text-[#737373]">
+                <span className="sm:col-span-2 font-mono-jb text-[12px] font-medium text-[#737373]">
                   {item.num}
                 </span>
                 <div className="sm:col-span-10 space-y-2">
-                  <h3 className="text-[16px] font-semibold tracking-[-0.015em] text-[#111111]">
+                  <h3 className="text-[16px] sm:text-[17px] font-semibold tracking-[-0.015em] text-[#111111]">
                     {item.title}
                   </h3>
-                  <p className="text-[14px] sm:text-[15px] leading-[1.6] text-[#525252] max-w-[48ch]">
+                  <p className="text-[15px] leading-[1.65] font-normal text-[#525252] max-w-[46ch]">
                     {item.desc}
                   </p>
                 </div>
@@ -543,10 +542,10 @@ export function HomeShowcase() {
           {/* Header + Billing Cycle Toggle */}
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-10 border-b border-[#E5E5E5]">
             <div className="max-w-[48ch]">
-              <p className="font-mono-jb text-[11px] uppercase tracking-[0.12em] text-[#B91C1C]">
+              <p className="font-mono-jb text-[11px] font-medium uppercase tracking-[0.12em] text-[#B91C1C]">
                 Harga Peluncuran · Diskon hingga 66%
               </p>
-              <h2 className="mt-3 text-[24px] sm:text-[32px] font-semibold tracking-[-0.03em] leading-[1.12] text-[#111111]">
+              <h2 className="mt-3 text-[26px] sm:text-[34px] font-bold tracking-[-0.03em] leading-[1.12] text-[#111111]">
                 Mulai gratis, naik kelas saat butuh lebih.
               </h2>
             </div>
@@ -609,7 +608,7 @@ export function HomeShowcase() {
 
                 <div className="mt-7 pb-7 border-b border-[#E5E5E5]">
                   <div className="flex items-baseline gap-1.5">
-                    <span className="text-[32px] sm:text-[36px] font-bold tracking-[-0.03em] tabular-nums text-[#111111]">
+                    <span className="text-[34px] sm:text-[40px] font-bold tracking-[-0.035em] leading-[1.05] tabular-nums text-[#111111]">
                       {formatIDR(freePlan.price_idr)}
                     </span>
                     <span className="text-[13px] text-[#737373]">
@@ -670,7 +669,7 @@ export function HomeShowcase() {
                   )}
 
                   <div className="flex items-baseline gap-1.5">
-                    <span className="text-[32px] sm:text-[36px] font-bold tracking-[-0.03em] tabular-nums text-white">
+                    <span className="text-[34px] sm:text-[40px] font-bold tracking-[-0.035em] leading-[1.05] tabular-nums text-white">
                       {formatIDR(activePremiumPlan.price_idr)}
                     </span>
                     <span className="text-[13px] text-[#A3A3A3]">
@@ -747,10 +746,10 @@ export function HomeShowcase() {
       <section id="faq" className="w-full bg-[#FAFAFA] scroll-mt-14">
         <div className="max-w-[1040px] mx-auto px-5 sm:px-8 py-16 lg:py-24 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
           <div className="lg:col-span-4">
-            <p className="font-mono-jb text-[11px] uppercase tracking-[0.12em] text-[#737373]">
+            <p className="font-mono-jb text-[11px] font-medium uppercase tracking-[0.12em] text-[#737373]">
               Pertanyaan Umum
             </p>
-            <h2 className="mt-3 text-[24px] sm:text-[32px] font-semibold tracking-[-0.03em] leading-[1.12] text-[#111111]">
+            <h2 className="mt-3 text-[26px] sm:text-[34px] font-bold tracking-[-0.03em] leading-[1.12] text-[#111111]">
               Hal yang sering ditanyakan.
             </h2>
           </div>
@@ -766,7 +765,7 @@ export function HomeShowcase() {
                     onClick={() => setOpenFaq(isOpen ? null : idx)}
                     className="w-full min-h-[56px] py-4 flex items-center justify-between gap-4 text-left cursor-pointer group"
                   >
-                    <span className="text-[15px] font-medium text-[#111111] group-hover:opacity-75 transition">
+                    <span className="text-[15px] font-semibold tracking-[-0.01em] text-[#111111] group-hover:opacity-75 transition">
                       {item.q}
                     </span>
                     <span className="font-mono-jb text-[16px] text-[#737373] shrink-0">
@@ -774,7 +773,7 @@ export function HomeShowcase() {
                     </span>
                   </button>
                   {isOpen && (
-                    <p className="pb-5 text-[14px] leading-[1.6] text-[#525252] max-w-[54ch]">
+                    <p className="pb-5 text-[15px] leading-[1.65] font-normal text-[#525252] max-w-[52ch]">
                       {item.a}
                     </p>
                   )}
@@ -789,9 +788,11 @@ export function HomeShowcase() {
       <footer className="w-full bg-white border-t border-[#E5E5E5] py-7 px-5 sm:px-8">
         <div className="max-w-[1040px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-[13px] text-[#737373]">
           <div className="flex items-center gap-2">
-            <span className="font-semibold text-[#111111]">Cardén</span>
+            <span className="font-bold tracking-[-0.02em] text-[#111111]">
+              Cardén
+            </span>
             <span>·</span>
-            <span>Identitas Digital yang Berkesan</span>
+            <span>Kenalkan diri dengan lebih berkesan</span>
           </div>
           <div className="flex items-center gap-5">
             <a href="#pricing" className="hover:text-[#111111] transition">

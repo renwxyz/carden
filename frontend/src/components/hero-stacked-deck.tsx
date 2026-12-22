@@ -186,7 +186,7 @@ export function HeroStackedDeck({
   }`;
 
   return (
-    <div className="flex flex-col items-center w-full select-none gap-4">
+    <div className="flex flex-col items-center w-full select-none gap-4 font-jakarta">
       {/* Plain Editorial 1-Line Theme & Tier Caption (Zero Nested Pills) */}
       <div className="flex items-center justify-center gap-2 text-xs">
         <span

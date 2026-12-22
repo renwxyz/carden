@@ -36,17 +36,19 @@ Authoritative visual, typographic, component sizing, color, and composition refe
 ---
 
 ## 3. Typography Scale (2 Fonts Outside Cards)
-Card-internal fonts remain strictly scoped inside Cardén cards. Landing page chrome uses only **`Inter`** (display & body) and **`JetBrains Mono`** (eyebrows, index numbers, tabular prices):
+Card-internal fonts remain strictly scoped inside Cardén cards. Landing page chrome uses **`Plus Jakarta Sans`** (clean, friendly, professional-casual geometric-humanist sans with strong bold headings) paired with **`JetBrains Mono`** (eyebrows, index numbers, URL slugs):
 
-| Role | Mobile (`< 1024px`) | Desktop (`≥ 1024px`) | Weight & Tracking |
-| :--- | :--- | :--- | :--- |
-| Hero `H1` | `32px` / `lh 1.08` | `48px` / `lh 1.06` | `600`, `-0.035em`, max `14ch–18ch` per line |
-| Section `H2` | `24px` / `lh 1.15` | `32px` / `lh 1.12` | `600`, `-0.03em` |
-| Item `H3` | `16px` / `lh 1.30` | `16px` / `lh 1.30` | `600`, `-0.015em` |
-| Body | `14px–15px` / `lh 1.60` | `15px` / `lh 1.60` | `400`, max measure `46ch` |
-| Caption | `13px` / `lh 1.45` | `13px` / `lh 1.45` | `400` |
-| Editorial Eyebrow | `11px` Mono | `11px` Mono | `500`, uppercase, `+0.12em`, **plain text** |
-| Price Figure | `32px` `tabular-nums` | `36px` `tabular-nums` | `700`, `-0.03em` |
+| Role | Font | Mobile (`< 1024px`) | Desktop (`≥ 1024px`) | Weight & Tracking |
+| :--- | :--- | :---: | :---: | :--- |
+| Brand Wordmark | `Plus Jakarta Sans` | `17px` | `18px` | `700` Bold, `-0.03em` |
+| Hero `H1` | `Plus Jakarta Sans` | `34px` / `lh 1.08` | `50px` / `lh 1.06` | **`700` Bold**, `-0.035em`, max `14ch–16ch` |
+| Section `H2` | `Plus Jakarta Sans` | `26px` / `lh 1.14` | `34px` / `lh 1.12` | **`700` Bold**, `-0.03em` |
+| Item `H3` / Plan Name | `Plus Jakarta Sans` | `16px–18px` / `lh 1.30` | `17px–18px` / `lh 1.30` | `600` Semibold, `-0.015em` |
+| Body / FAQ Copy | `Plus Jakarta Sans` | `15px` / `lh 1.65` | `15px` / `lh 1.65` | `400` Regular, max measure `46ch` |
+| Nav & Secondary Links | `Plus Jakarta Sans` | `13px` / `lh 1.2` | `13px` / `lh 1.2` | `500` Medium, `0` |
+| Primary CTA | `Plus Jakarta Sans` | `14px` / `lh 1.2` | `14px` / `lh 1.2` | `600` Semibold, `-0.01em` |
+| Price Figure | `Plus Jakarta Sans` | `34px` `tabular-nums` | `40px` `tabular-nums` | **`700` Bold**, `-0.035em` |
+| Eyebrow / Index / Slug | `JetBrains Mono` | `11px` / `12px` | `11px` / `12px` | `500` Medium, uppercase `+0.12em` (eyebrow) |
 
 ---
 
