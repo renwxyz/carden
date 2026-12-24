@@ -14,7 +14,6 @@ interface DashboardShellProps {
 
 const NAV_ITEMS = [
   { href: "/dashboard", label: "Kartu Saya", shortLabel: "Kartu", icon: "cards" as const },
-  { href: "/dashboard/pass", label: "Pass", shortLabel: "Pass", icon: "pass" as const },
   { href: "/dashboard/billing", label: "Langganan", shortLabel: "Paket", icon: "billing" as const },
   { href: "/dashboard/settings", label: "Pengaturan", shortLabel: "Akun", icon: "settings" as const },
 ];
@@ -23,7 +22,7 @@ function NavIcon({
   name,
   active,
 }: {
-  name: "cards" | "pass" | "billing" | "settings";
+  name: "cards" | "billing" | "settings";
   active: boolean;
 }) {
   const strokeWidth = active ? 2 : 1.5;
@@ -34,13 +33,6 @@ function NavIcon({
           <rect x="4" y="3" width="16" height="18" rx="3" />
           <circle cx="12" cy="10" r="2.5" />
           <path d="M8.5 16.5c.8-1.4 2-2 3.5-2s2.7.6 3.5 2" />
-        </svg>
-      );
-    case "pass":
-      return (
-        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
-          <path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z" />
-          <path d="M9.5 12l1.8 1.8 3.4-3.6" />
         </svg>
       );
     case "billing":
@@ -186,7 +178,7 @@ export function DashboardShell({
         className="sm:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-zinc-200 shadow-[0_-4px_16px_rgba(0,0,0,0.04)]"
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
-        <div className="grid grid-cols-4 h-16 max-w-md mx-auto">
+        <div className="grid grid-cols-3 h-16 max-w-md mx-auto">
           {NAV_ITEMS.map((item) => {
             const active =
               item.href === "/dashboard"
