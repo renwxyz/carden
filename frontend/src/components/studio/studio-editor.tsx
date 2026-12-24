@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import type {
   BusinessCardData,
   Card,
@@ -219,6 +220,8 @@ export function StudioEditor({
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const router = useRouter();
   const [banner, setBanner] = useState<{
     type: "success" | "error";
     text: string;
@@ -626,6 +629,32 @@ export function StudioEditor({
     }
   };
 
+  const handleDeleteCard = async () => {
+    if (
+      !window.confirm(
+        `Hapus kartu /${slug || initialCard.slug}? Tindakan ini permanen.`
+      )
+    ) {
+      return;
+    }
+    setDeleting(true);
+    setBanner(null);
+    try {
+      await apiRequest(`/api/v1/cards/${initialCard.id}`, {
+        method: "DELETE",
+        auth: true,
+      });
+      router.replace("/dashboard");
+    } catch (err) {
+      setBanner({
+        type: "error",
+        text:
+          err instanceof ApiError ? err.message : "Gagal menghapus kartu.",
+      });
+      setDeleting(false);
+    }
+  };
+
   const t = resolvedTheme.tokens;
   const activeCardTarget: CardEditTarget | null =
     activeSheet && activeSheet.kind !== "theme" ? activeSheet : null;
@@ -901,6 +930,36 @@ export function StudioEditor({
               Publik ↗
             </Link>
           )}
+
+          <div className="h-5 w-px bg-zinc-200 mx-0.5" />
+
+          <button
+            type="button"
+            disabled={saving || publishing || deleting}
+            onClick={() => void handleDeleteCard()}
+            aria-label="Hapus kartu"
+            title="Hapus kartu"
+            className="min-h-[36px] px-2.5 rounded-xl text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-40 inline-flex items-center gap-1 transition cursor-pointer"
+          >
+            <svg
+              className="w-4 h-4"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.75"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M3 6h18" />
+              <path d="M8 6V4h8v2" />
+              <path d="M19 6l-1 14H6L5 6" />
+              <path d="M10 11v6M14 11v6" />
+            </svg>
+            <span className="hidden sm:inline">
+              {deleting ? "Menghapus..." : "Hapus"}
+            </span>
+          </button>
         </div>
 
         {/* Row 2: Mobile Explicit Save / Reset / Publish Bar */}
