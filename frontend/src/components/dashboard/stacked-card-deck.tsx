@@ -436,21 +436,21 @@ export function StackedCardDeck({
                   </div>
                 )}
 
-                {/* Two-tap Edit Reveal Overlay (prevents accidental navigation on mobile) */}
+                {/* Two-tap Edit Reveal Overlay — matches translucent "+" ghost card styling */}
                 {slot.isFront && (
                   <div
                     aria-hidden={armedCardId !== card.id}
-                    className={`absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 bg-zinc-950/35 backdrop-blur-[2px] transition-opacity duration-200 pointer-events-none ${
+                    className={`absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 p-6 text-center bg-white/55 backdrop-blur-xs transition-opacity duration-200 pointer-events-none ${
                       armedCardId === card.id ? "opacity-100" : "opacity-0"
                     }`}
                   >
-                    <span className="w-12 h-12 rounded-2xl bg-white text-zinc-950 shadow-md flex items-center justify-center">
+                    <span className="w-14 h-14 rounded-2xl border border-zinc-300 bg-white/85 text-zinc-900 shadow-xs flex items-center justify-center">
                       <svg
-                        className="w-5 h-5"
+                        className="w-6 h-6"
                         viewBox="0 0 24 24"
                         fill="none"
                         stroke="currentColor"
-                        strokeWidth={2}
+                        strokeWidth="1.75"
                         strokeLinecap="round"
                         strokeLinejoin="round"
                       >
@@ -458,9 +458,15 @@ export function StackedCardDeck({
                         <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z" />
                       </svg>
                     </span>
-                    <span className="px-3 py-1 rounded-full bg-zinc-950/90 text-white text-xs font-medium shadow-sm">
-                      Ketuk lagi untuk Edit
-                    </span>
+
+                    <div className="space-y-1">
+                      <p className="text-sm font-semibold text-zinc-900">
+                        Edit Kartu
+                      </p>
+                      <p className="text-xs text-zinc-500">
+                        Ketuk lagi untuk membuka Studio
+                      </p>
+                    </div>
                   </div>
                 )}
 
