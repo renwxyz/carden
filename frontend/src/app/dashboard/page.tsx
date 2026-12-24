@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type {
@@ -51,6 +51,13 @@ export default function DashboardPage() {
   // Quick QR & Share sheet state
   const [qrCard, setQrCard] = useState<Card | null>(null);
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
+  const [actionsMenuOpen, setActionsMenuOpen] = useState(false);
+  const actionsMenuRef = useRef<HTMLDivElement | null>(null);
+
+  // Pull-down gesture (at top of page) to reveal QR & Share sheet
+  const [pullDistance, setPullDistance] = useState(0);
+  const pullStartYRef = useRef<number | null>(null);
+  const pullDistanceRef = useRef(0);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -305,10 +312,113 @@ export default function DashboardPage() {
 
   const isSuspended = activeCard?.moderation_status === "suspended";
 
+  // Close the card actions popover on outside click
+  useEffect(() => {
+    if (!actionsMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (
+        actionsMenuRef.current &&
+        !actionsMenuRef.current.contains(e.target as Node)
+      ) {
+        setActionsMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, [actionsMenuOpen]);
+
+  // Pull-down from scrollY === 0 opens the QR & Share sheet without triggering browser refresh
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const threshold = 68;
+
+    const resetPull = () => {
+      pullStartYRef.current = null;
+      pullDistanceRef.current = 0;
+      setPullDistance(0);
+    };
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (qrCard || showCreate || !activeCard) {
+        pullStartYRef.current = null;
+        return;
+      }
+      if (window.scrollY > 0 || e.touches.length !== 1) {
+        pullStartYRef.current = null;
+        return;
+      }
+      pullStartYRef.current = e.touches[0].clientY;
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (pullStartYRef.current === null || e.touches.length !== 1) return;
+      if (window.scrollY > 0) {
+        resetPull();
+        return;
+      }
+      const dy = e.touches[0].clientY - pullStartYRef.current;
+      if (dy <= 0) {
+        pullDistanceRef.current = 0;
+        setPullDistance(0);
+        return;
+      }
+      if (dy > 8) {
+        e.preventDefault();
+      }
+      const damped = Math.min(108, dy * 0.6);
+      pullDistanceRef.current = damped;
+      setPullDistance(damped);
+    };
+
+    const onTouchEnd = () => {
+      if (pullStartYRef.current === null) return;
+      const pulled = pullDistanceRef.current;
+      resetPull();
+      if (pulled >= threshold && activeCard) {
+        setActionsMenuOpen(false);
+        setQrCard(activeCard);
+      }
+    };
+
+    window.addEventListener("touchstart", onTouchStart, { passive: true });
+    window.addEventListener("touchmove", onTouchMove, { passive: false });
+    window.addEventListener("touchend", onTouchEnd, { passive: true });
+    window.addEventListener("touchcancel", onTouchEnd, { passive: true });
+
+    return () => {
+      window.removeEventListener("touchstart", onTouchStart);
+      window.removeEventListener("touchmove", onTouchMove);
+      window.removeEventListener("touchend", onTouchEnd);
+      window.removeEventListener("touchcancel", onTouchEnd);
+    };
+  }, [activeCard, qrCard, showCreate]);
+
   return (
-    <DashboardShell
-      title="Kartu Saya"
-      subtitle="Geser untuk memilih kartu, ketuk kartu di depan untuk mengedit di Studio."
+    <div style={{ overscrollBehaviorY: "contain" }}>
+      {/* Subtle pull-down QR indicator */}
+      {pullDistance > 12 && (
+        <div
+          aria-hidden="true"
+          className="sm:hidden fixed inset-x-0 top-14 z-40 flex justify-center pointer-events-none transition-transform duration-100"
+          style={{
+            transform: `translateY(${Math.min(pullDistance - 12, 44)}px)`,
+          }}
+        >
+          <span
+            className={`px-3.5 py-1.5 rounded-full text-xs font-medium border shadow-sm backdrop-blur-md transition ${
+              pullDistance >= 68
+                ? "bg-zinc-950 text-white border-zinc-950"
+                : "bg-white/95 text-zinc-700 border-zinc-200"
+            }`}
+          >
+            {pullDistance >= 68 ? "Lepas untuk buka QR" : "Tarik untuk QR"}
+          </span>
+        </div>
+      )}
+
+      <DashboardShell
+        title="Kartu Saya"
+        subtitle="Geser untuk memilih kartu, ketuk 2× kartu di depan untuk mengedit di Studio."
       action={
         /* Clean Personal | Business Switch */
         <div className="inline-flex w-full sm:w-auto p-1 rounded-xl bg-zinc-200/80 border border-zinc-300/60">
@@ -385,45 +495,92 @@ export default function DashboardPage() {
                   </p>
                 )}
 
-                <div className="w-full flex flex-wrap items-center justify-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setQrCard(activeCard)}
-                    className="min-h-[40px] px-4 rounded-xl bg-zinc-950 text-white text-xs font-semibold hover:bg-zinc-800 transition cursor-pointer"
-                  >
-                    QR &amp; Share
-                  </button>
-
+                <div className="w-full flex items-center justify-center gap-2">
                   {activeCard.is_published && !isSuspended && (
                     <Link
                       href={`/${activeCard.slug}`}
                       target="_blank"
-                      className="min-h-[40px] px-3.5 rounded-xl border border-zinc-200 bg-white text-zinc-800 text-xs font-medium hover:bg-zinc-50 inline-flex items-center transition"
+                      className="min-h-[40px] px-4 rounded-xl border border-zinc-200 bg-white text-zinc-900 text-xs font-semibold hover:bg-zinc-50 inline-flex items-center transition"
                     >
                       Lihat Publik ↗
                     </Link>
                   )}
 
-                  <button
-                    type="button"
-                    disabled={isSuspended}
-                    onClick={() => void handleTogglePublish(activeCard)}
-                    className="min-h-[40px] px-3.5 rounded-xl border border-zinc-200 bg-white text-zinc-700 text-xs font-medium hover:bg-zinc-50 disabled:opacity-40 transition cursor-pointer"
-                  >
-                    {activeCard.is_published ? "Unpublish" : "Publish"}
-                  </button>
+                  <div className="relative" ref={actionsMenuRef}>
+                    <button
+                      type="button"
+                      aria-label="Menu aksi kartu"
+                      aria-expanded={actionsMenuOpen}
+                      onClick={() => setActionsMenuOpen((prev) => !prev)}
+                      className="min-h-[40px] min-w-[40px] px-2.5 rounded-xl border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 inline-flex items-center justify-center transition cursor-pointer"
+                    >
+                      <svg
+                        className="w-4 h-4"
+                        viewBox="0 0 24 24"
+                        fill="currentColor"
+                        aria-hidden="true"
+                      >
+                        <circle cx="5" cy="12" r="1.75" />
+                        <circle cx="12" cy="12" r="1.75" />
+                        <circle cx="19" cy="12" r="1.75" />
+                      </svg>
+                    </button>
 
-                  <button
-                    type="button"
-                    onClick={() => void handleDelete(activeCard)}
-                    className="min-h-[40px] px-3 rounded-xl border border-red-200 bg-white text-red-600 text-xs font-medium hover:bg-red-50 transition cursor-pointer"
-                  >
-                    Hapus
-                  </button>
+                    {actionsMenuOpen && (
+                      <div
+                        role="menu"
+                        className="absolute right-0 mt-2 w-44 rounded-xl border border-zinc-200 bg-white shadow-lg py-1.5 z-30"
+                      >
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setActionsMenuOpen(false);
+                            setQrCard(activeCard);
+                          }}
+                          className="w-full px-3.5 py-2 text-left text-xs font-medium text-zinc-800 hover:bg-zinc-50 transition cursor-pointer"
+                        >
+                          QR &amp; Share
+                        </button>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={isSuspended}
+                          onClick={() => {
+                            setActionsMenuOpen(false);
+                            void handleTogglePublish(activeCard);
+                          }}
+                          className="w-full px-3.5 py-2 text-left text-xs font-medium text-zinc-800 hover:bg-zinc-50 disabled:opacity-40 transition cursor-pointer"
+                        >
+                          {activeCard.is_published ? "Unpublish" : "Publish"}
+                        </button>
+
+                        <div className="my-1 border-t border-zinc-100" />
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setActionsMenuOpen(false);
+                            void handleDelete(activeCard);
+                          }}
+                          className="w-full px-3.5 py-2 text-left text-xs font-medium text-red-600 hover:bg-red-50 transition cursor-pointer"
+                        >
+                          Hapus Kartu
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
 
                 <p className="text-[11px] text-zinc-500 text-center">
-                  Ketuk kartu di atas untuk langsung mengedit di Studio
+                  <span className="sm:hidden">
+                    Ketuk 2× untuk Edit Studio · Tarik ke bawah untuk QR
+                  </span>
+                  <span className="hidden sm:inline">
+                    Ketuk 2× kartu di atas untuk mengedit di Studio
+                  </span>
                 </p>
               </div>
             ) : (
@@ -740,5 +897,6 @@ export default function DashboardPage() {
         </div>
       )}
     </DashboardShell>
+    </div>
   );
 }
