@@ -44,12 +44,36 @@ export function StackedCardDeck({
   const [dragX, setDragX] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [exitingIdx, setExitingIdx] = useState<number | null>(null);
+  const [armedCardId, setArmedCardId] = useState<string | null>(null);
   const exitTimerRef = useRef<number | null>(null);
+  const armTimerRef = useRef<number | null>(null);
+
+  const clearArmedEdit = () => {
+    if (armTimerRef.current !== null) {
+      window.clearTimeout(armTimerRef.current);
+      armTimerRef.current = null;
+    }
+    setArmedCardId(null);
+  };
+
+  const armEditCard = (cardId: string) => {
+    if (armTimerRef.current !== null) {
+      window.clearTimeout(armTimerRef.current);
+    }
+    setArmedCardId(cardId);
+    armTimerRef.current = window.setTimeout(() => {
+      setArmedCardId(null);
+      armTimerRef.current = null;
+    }, 2500);
+  };
 
   useEffect(() => {
     return () => {
       if (exitTimerRef.current !== null) {
         window.clearTimeout(exitTimerRef.current);
+      }
+      if (armTimerRef.current !== null) {
+        window.clearTimeout(armTimerRef.current);
       }
     };
   }, []);
@@ -65,6 +89,7 @@ export function StackedCardDeck({
 
   const goNext = () => {
     if (!canLoop) return;
+    clearArmedEdit();
     if (exitTimerRef.current !== null) {
       window.clearTimeout(exitTimerRef.current);
     }
@@ -77,6 +102,7 @@ export function StackedCardDeck({
 
   const goPrev = () => {
     if (!canLoop) return;
+    clearArmedEdit();
     if (exitTimerRef.current !== null) {
       window.clearTimeout(exitTimerRef.current);
       setExitingIdx(null);
@@ -92,7 +118,7 @@ export function StackedCardDeck({
       axis: "undecided",
       startX: e.clientX,
       startY: e.clientY,
-      startTime: performance.now(),
+      startTime: e.timeStamp,
     };
   };
 
@@ -113,6 +139,7 @@ export function StackedCardDeck({
       }
       dragRef.current.axis = "horizontal";
       dragRef.current.moved = true;
+      clearArmedEdit();
       setDragging(true);
       if (!e.currentTarget.hasPointerCapture(e.pointerId)) {
         e.currentTarget.setPointerCapture(e.pointerId);
@@ -127,7 +154,7 @@ export function StackedCardDeck({
     if (!dragRef.current.active) return;
     const wasMoved = dragRef.current.moved;
     const dx = e.clientX - dragRef.current.startX;
-    const dt = Math.max(1, performance.now() - dragRef.current.startTime);
+    const dt = Math.max(1, e.timeStamp - dragRef.current.startTime);
     const vx = dx / dt;
 
     dragRef.current.active = false;
@@ -140,8 +167,15 @@ export function StackedCardDeck({
 
     if (!wasMoved) {
       if (safeIndex < cards.length) {
-        onEditCard(cards[safeIndex]);
+        const frontCard = cards[safeIndex];
+        if (armedCardId === frontCard.id) {
+          clearArmedEdit();
+          onEditCard(frontCard);
+        } else {
+          armEditCard(frontCard.id);
+        }
       } else {
+        clearArmedEdit();
         onAddCard();
       }
       return;
@@ -322,12 +356,28 @@ export function StackedCardDeck({
                 onPointerMove={slot.isFront ? handlePointerMove : undefined}
                 onPointerUp={slot.isFront ? finishSwipe : undefined}
                 onPointerCancel={slot.isFront ? finishSwipe : undefined}
-                onClick={slot.isPeeking ? () => onIndexChange(idx) : undefined}
+                onClick={
+                  slot.isPeeking
+                    ? () => {
+                        clearArmedEdit();
+                        onIndexChange(idx);
+                      }
+                    : undefined
+                }
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
-                    if (slot.isFront) onEditCard(card);
-                    else if (slot.isPeeking) onIndexChange(idx);
+                    if (slot.isFront) {
+                      if (armedCardId === card.id) {
+                        clearArmedEdit();
+                        onEditCard(card);
+                      } else {
+                        armEditCard(card.id);
+                      }
+                    } else if (slot.isPeeking) {
+                      clearArmedEdit();
+                      onIndexChange(idx);
+                    }
                   }
                 }}
                 className={`group absolute inset-0 overflow-hidden ${
@@ -386,11 +436,39 @@ export function StackedCardDeck({
                   </div>
                 )}
 
-                {/* Subtle desktop hover cue */}
+                {/* Two-tap Edit Reveal Overlay (prevents accidental navigation on mobile) */}
                 {slot.isFront && (
+                  <div
+                    aria-hidden={armedCardId !== card.id}
+                    className={`absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 bg-zinc-950/35 backdrop-blur-[2px] transition-opacity duration-200 pointer-events-none ${
+                      armedCardId === card.id ? "opacity-100" : "opacity-0"
+                    }`}
+                  >
+                    <span className="w-12 h-12 rounded-2xl bg-white text-zinc-950 shadow-md flex items-center justify-center">
+                      <svg
+                        className="w-5 h-5"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth={2}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d="M12 20h9" />
+                        <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z" />
+                      </svg>
+                    </span>
+                    <span className="px-3 py-1 rounded-full bg-zinc-950/90 text-white text-xs font-medium shadow-sm">
+                      Ketuk lagi untuk Edit
+                    </span>
+                  </div>
+                )}
+
+                {/* Subtle desktop hover cue (hidden while two-tap overlay is active) */}
+                {slot.isFront && armedCardId !== card.id && (
                   <div className="hidden sm:flex absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/25 to-transparent opacity-0 group-hover:opacity-100 transition-opacity items-end justify-center pb-2.5 pointer-events-none">
                     <span className="px-2.5 py-1 rounded-full bg-zinc-950/85 text-white text-[11px] font-medium backdrop-blur-xs">
-                      Ketuk untuk Edit Studio
+                      Ketuk 2× untuk Edit Studio
                     </span>
                   </div>
                 )}
@@ -480,61 +558,43 @@ export function StackedCardDeck({
         </div>
       </div>
 
-      {/* Circular Deck Navigation Controls & Dots */}
-      <div className="mt-3 flex items-center justify-center gap-3">
+      {/* Minimal Circular Deck Dots (no left/right arrows) */}
+      <div className="mt-3 flex items-center justify-center gap-1.5">
+        {cards.map((c, idx) => {
+          const active = idx === safeIndex;
+          return (
+            <button
+              key={c.id}
+              type="button"
+              data-deck-nav="true"
+              onClick={() => {
+                clearArmedEdit();
+                onIndexChange(idx);
+              }}
+              aria-label={`Pilih kartu ${idx + 1}`}
+              className={`h-2 rounded-full transition-all cursor-pointer ${
+                active
+                  ? "w-6 bg-zinc-950"
+                  : "w-2 bg-zinc-300 hover:bg-zinc-400"
+              }`}
+            />
+          );
+        })}
         <button
           type="button"
           data-deck-nav="true"
-          disabled={!canLoop}
-          onClick={goPrev}
-          aria-label="Kartu sebelumnya"
-          className="w-8 h-8 rounded-full border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100 disabled:opacity-30 disabled:cursor-not-allowed flex items-center justify-center text-xs transition cursor-pointer"
+          onClick={() => {
+            clearArmedEdit();
+            onIndexChange(cards.length);
+          }}
+          aria-label="Ke kartu tambah baru"
+          className={`h-4 px-1.5 rounded-full text-[10px] font-bold leading-none flex items-center justify-center transition cursor-pointer ${
+            safeIndex === cards.length
+              ? "bg-zinc-950 text-white"
+              : "bg-zinc-200 text-zinc-600 hover:bg-zinc-300"
+          }`}
         >
-          ←
-        </button>
-
-        <div className="flex items-center gap-1.5">
-          {cards.map((c, idx) => {
-            const active = idx === safeIndex;
-            return (
-              <button
-                key={c.id}
-                type="button"
-                data-deck-nav="true"
-                onClick={() => onIndexChange(idx)}
-                aria-label={`Pilih kartu ${idx + 1}`}
-                className={`h-2 rounded-full transition-all cursor-pointer ${
-                  active
-                    ? "w-6 bg-zinc-950"
-                    : "w-2 bg-zinc-300 hover:bg-zinc-400"
-                }`}
-              />
-            );
-          })}
-          <button
-            type="button"
-            data-deck-nav="true"
-            onClick={() => onIndexChange(cards.length)}
-            aria-label="Ke kartu tambah baru"
-            className={`h-4 px-1.5 rounded-full text-[10px] font-bold leading-none flex items-center justify-center transition cursor-pointer ${
-              safeIndex === cards.length
-                ? "bg-zinc-950 text-white"
-                : "bg-zinc-200 text-zinc-600 hover:bg-zinc-300"
-            }`}
-          >
-            +
-          </button>
-        </div>
-
-        <button
-          type="button"
-          data-deck-nav="true"
-          disabled={!canLoop}
-          onClick={goNext}
-          aria-label="Kartu berikutnya"
-          className="w-8 h-8 rounded-full border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100 disabled:opacity-30 disabled:cursor-not-allowed flex items-center justify-center text-xs transition cursor-pointer"
-        >
-          →
+          +
         </button>
       </div>
     </div>

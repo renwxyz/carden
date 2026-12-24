@@ -60,7 +60,7 @@ export const FALLBACK_THEME_PRESETS: Record<string, ThemePreset> = {
     is_active: true,
     tokens: {
       swatch: "#111214",
-      stage_bg: "#090A0C",
+      stage_bg: "#1A1D22",
       canvas_dot: "rgba(243, 244, 246, 0.07)",
       page_ink: "#F3F4F6",
       card_bg: "#111214",
@@ -132,7 +132,7 @@ export const FALLBACK_THEME_PRESETS: Record<string, ThemePreset> = {
     is_active: true,
     tokens: {
       swatch: "#FF7AA2",
-      stage_bg: "#FFF2F6",
+      stage_bg: "#F7DCE5",
       canvas_dot: "rgba(89, 28, 51, 0.11)",
       page_ink: "#591C33",
       card_bg: "#FFF7F9",
@@ -168,7 +168,7 @@ export const FALLBACK_THEME_PRESETS: Record<string, ThemePreset> = {
     is_active: true,
     tokens: {
       swatch: "#4A7C59",
-      stage_bg: "#F1F5EC",
+      stage_bg: "#E2EBE0",
       canvas_dot: "rgba(35, 59, 44, 0.10)",
       page_ink: "#233B2C",
       card_bg: "#FCFBF4",
@@ -204,7 +204,7 @@ export const FALLBACK_THEME_PRESETS: Record<string, ThemePreset> = {
     is_active: true,
     tokens: {
       swatch: "#6D4AFF",
-      stage_bg: "#F2EEFC",
+      stage_bg: "#E5DDF7",
       canvas_dot: "rgba(49, 31, 84, 0.11)",
       page_ink: "#311F54",
       card_bg: "#F9F6FF",
