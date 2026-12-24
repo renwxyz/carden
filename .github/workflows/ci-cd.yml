@@ -59,6 +59,7 @@ jobs:
         env:
           NEXT_PUBLIC_API_BASE_URL: ${{ vars.NEXT_PUBLIC_API_BASE_URL || 'https://api.carden.my.id' }}
           NEXT_PUBLIC_APP_URL: ${{ vars.NEXT_PUBLIC_APP_URL || 'https://carden.my.id' }}
+          NEXT_PUBLIC_PASS_API_BASE_URL: ${{ vars.NEXT_PUBLIC_PASS_API_BASE_URL || 'https://pass.carden.my.id' }}
         run: npm run build
 
   build-and-deploy:
@@ -114,6 +115,7 @@ jobs:
           build-args: |
             NEXT_PUBLIC_API_BASE_URL=${{ vars.NEXT_PUBLIC_API_BASE_URL || 'https://api.carden.my.id' }}
             NEXT_PUBLIC_APP_URL=${{ vars.NEXT_PUBLIC_APP_URL || 'https://carden.my.id' }}
+            NEXT_PUBLIC_PASS_API_BASE_URL=${{ vars.NEXT_PUBLIC_PASS_API_BASE_URL || 'https://pass.carden.my.id' }}
           tags: |
             ${{ steps.meta.outputs.frontend_image }}:latest
             ${{ steps.meta.outputs.frontend_image }}:${{ steps.meta.outputs.short_sha }}

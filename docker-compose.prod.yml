@@ -83,6 +83,7 @@ services:
       args:
         NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-https://api.carden.id}
         NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-https://carden.id}
+        NEXT_PUBLIC_PASS_API_BASE_URL: ${NEXT_PUBLIC_PASS_API_BASE_URL:-https://pass.carden.my.id}
     container_name: carden-web-prod
     restart: unless-stopped
     depends_on:
@@ -92,6 +93,7 @@ services:
       API_INTERNAL_URL: http://backend:8080
       NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-https://api.carden.id}
       NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-https://carden.id}
+      NEXT_PUBLIC_PASS_API_BASE_URL: ${NEXT_PUBLIC_PASS_API_BASE_URL:-https://pass.carden.my.id}
     ports:
       - "127.0.0.1:3000:3000"
     networks:

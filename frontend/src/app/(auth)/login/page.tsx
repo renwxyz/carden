@@ -1,14 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { ApiError } from "@/lib/api-client";
 
-export default function LoginPage() {
+function sanitizeNextPath(raw: string | null): string | null {
+  if (!raw) return null;
+  if (!raw.startsWith("/") || raw.startsWith("//")) return null;
+  return raw;
+}
+
+function LoginFormContent() {
   const { me, loading, login } = useAuth();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const nextPath = sanitizeNextPath(searchParams.get("next"));
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -17,9 +25,13 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (!loading && me) {
-      router.replace(me.user.role === "admin" ? "/admin" : "/dashboard");
+      if (nextPath) {
+        router.replace(nextPath);
+      } else {
+        router.replace(me.user.role === "admin" ? "/admin" : "/dashboard");
+      }
     }
-  }, [loading, me, router]);
+  }, [loading, me, nextPath, router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -27,7 +39,11 @@ export default function LoginPage() {
     setSubmitting(true);
     try {
       const session = await login(email.trim(), password);
-      router.replace(session?.user.role === "admin" ? "/admin" : "/dashboard");
+      if (nextPath) {
+        router.replace(nextPath);
+      } else {
+        router.replace(session?.user.role === "admin" ? "/admin" : "/dashboard");
+      }
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message);
@@ -119,5 +135,19 @@ export default function LoginPage() {
         </Link>
       </p>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="text-xs text-zinc-500 text-center py-8">
+          Memuat halaman masuk...
+        </div>
+      }
+    >
+      <LoginFormContent />
+    </Suspense>
   );
 }
