@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type {
   BusinessCardData,
   Card,
@@ -43,6 +43,16 @@ export function StackedCardDeck({
 
   const [dragX, setDragX] = useState(0);
   const [dragging, setDragging] = useState(false);
+  const [exitingIdx, setExitingIdx] = useState<number | null>(null);
+  const exitTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (exitTimerRef.current !== null) {
+        window.clearTimeout(exitTimerRef.current);
+      }
+    };
+  }, []);
 
   const dragRef = useRef({
     active: false,
@@ -55,11 +65,22 @@ export function StackedCardDeck({
 
   const goNext = () => {
     if (!canLoop) return;
+    if (exitTimerRef.current !== null) {
+      window.clearTimeout(exitTimerRef.current);
+    }
+    setExitingIdx(safeIndex);
     onIndexChange((safeIndex + 1) % totalItems);
+    exitTimerRef.current = window.setTimeout(() => {
+      setExitingIdx(null);
+    }, 260);
   };
 
   const goPrev = () => {
     if (!canLoop) return;
+    if (exitTimerRef.current !== null) {
+      window.clearTimeout(exitTimerRef.current);
+      setExitingIdx(null);
+    }
     onIndexChange((safeIndex - 1 + totalItems) % totalItems);
   };
 
@@ -81,9 +102,9 @@ export function StackedCardDeck({
     const dy = e.clientY - dragRef.current.startY;
 
     if (dragRef.current.axis === "undecided") {
-      if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
-      // Ignore vertical scroll intent and left-to-right swipes (one-way right-to-left only)
-      if (Math.abs(dy) > Math.abs(dx) || dx > 0) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      // Ignore vertical scroll intent only; allow fluid bidirectional horizontal swipe
+      if (Math.abs(dy) > Math.abs(dx)) {
         dragRef.current.axis = "vertical";
         dragRef.current.active = false;
         setDragging(false);
@@ -98,10 +119,8 @@ export function StackedCardDeck({
       }
     }
 
-    // Clamp to leftward movement only (gentle resistance when only 1 card exists)
-    const leftward = Math.min(0, dx);
-    const effectiveX = canLoop ? leftward : leftward * 0.25;
-    setDragX(effectiveX);
+    const clamped = Math.max(-240, Math.min(240, dx));
+    setDragX(canLoop ? clamped : clamped * 0.22);
   };
 
   const finishSwipe = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -131,10 +150,12 @@ export function StackedCardDeck({
     if (!canLoop) return;
 
     const isSwipeLeft = dx < -48 || (vx < -0.35 && dx < -20);
+    const isSwipeRight = dx > 48 || (vx > 0.35 && dx > 20);
 
-    // One-way right-to-left swipe: sends front card to the back of the stack
     if (isSwipeLeft) {
       goNext();
+    } else if (isSwipeRight) {
+      goPrev();
     }
   };
 
@@ -147,16 +168,19 @@ export function StackedCardDeck({
     ? "h-[448px]"
     : "h-[246px] sm:h-[278px]";
 
-  // Compute circular stack depth & transform for any deck index (real card or translucent "+")
+  // Compute circular stack depth & bidirectional swipe transform
   const getDeckSlotTransform = (idx: number) => {
-    // depth: 0 = front, 1 = 1st behind, 2 = 2nd behind, ..., totalItems-1 = very back
+    // depth: 0 = front, 1 = 1st behind, 2 = 2nd behind, ..., totalItems-1 = last card (pull-back target)
     const depth = (idx - safeIndex + totalItems) % totalItems;
     const isFront = depth === 0;
     const isPeeking = depth === 1 || depth === 2;
     const isVisible = depth <= 2;
+    const isIncomingPrev = canLoop && depth === totalItems - 1;
+    const isExiting = exitingIdx === idx && !isFront;
 
-    // Lift next card slightly as user drags the front card horizontally
-    const dragProgress = Math.max(0, Math.min(1, Math.abs(dragX) / 180));
+    const p = Math.max(0, Math.min(1, Math.abs(dragX) / 180));
+    const pullingLeft = dragX < 0;
+    const pullingRight = dragX > 0;
 
     let tx = 0;
     let ty = 0;
@@ -165,29 +189,83 @@ export function StackedCardDeck({
     let opacity = 1;
     let zIndex = 30;
 
-    if (isFront) {
+    if (isExiting) {
+      // Throw the released front card cleanly off to the left before tucking behind
+      tx = -240;
+      ty = 10;
+      scale = 0.96;
+      rotateDeg = -8;
+      opacity = 0;
+      zIndex = 40;
+    } else if (pullingRight && isIncomingPrev) {
+      // Pull the last discarded card back in from the left on top of the stack
+      tx = -200 * (1 - p);
+      ty = 8 * (1 - p);
+      scale = 0.96 + 0.04 * p;
+      rotateDeg = -6 * (1 - p);
+      opacity = Math.min(1, 0.25 + p * 0.95);
+      zIndex = 40;
+    } else if (pullingRight) {
+      // Shift visible stack backwards to the right and fade out the back card
+      if (isFront) {
+        tx = 24 * p;
+        ty = 8 * p;
+        scale = 1 - 0.06 * p;
+        rotateDeg = 1.6 * p;
+        opacity = 1 - 0.06 * p;
+        zIndex = 30;
+      } else if (depth === 1) {
+        tx = 24 + 20 * p;
+        ty = 8 + 8 * p;
+        scale = 0.94 - 0.06 * p;
+        rotateDeg = 1.6 + 1.5 * p;
+        opacity = 0.94 - 0.16 * p;
+        zIndex = 20;
+      } else if (depth === 2) {
+        tx = 44 + 14 * p;
+        ty = 16 + 6 * p;
+        scale = 0.88 - 0.05 * p;
+        rotateDeg = 3.1 + 0.8 * p;
+        opacity = 0.78 * (1 - p);
+        zIndex = 10;
+      } else {
+        tx = 52;
+        ty = 20;
+        scale = 0.84;
+        rotateDeg = 3.5;
+        opacity = 0;
+        zIndex = 1;
+      }
+    } else if (isFront) {
       tx = dragX;
       ty = Math.abs(dragX) * 0.03;
-      scale = 1;
-      rotateDeg = dragX * 0.03;
-      opacity = 1;
-      zIndex = 30;
+      scale = 1 - p * 0.02;
+      rotateDeg = dragX * 0.035;
+      opacity = pullingLeft ? 1 - p * 0.22 : 1;
+      zIndex = 35;
     } else if (depth === 1) {
-      tx = 24 - dragProgress * 18;
-      ty = 8 - dragProgress * 6;
-      scale = 0.94 + dragProgress * 0.04;
-      rotateDeg = 1.6 - dragProgress * 1.2;
-      opacity = 0.94;
+      tx = 24 * (1 - p);
+      ty = 8 * (1 - p);
+      scale = 0.94 + 0.06 * p;
+      rotateDeg = 1.6 * (1 - p);
+      opacity = 0.94 + 0.06 * p;
       zIndex = 20;
     } else if (depth === 2) {
-      tx = 44 - dragProgress * 16;
-      ty = 16 - dragProgress * 6;
-      scale = 0.88 + dragProgress * 0.04;
-      rotateDeg = 3.1 - dragProgress * 1.1;
-      opacity = 0.78;
+      tx = 44 - 20 * p;
+      ty = 16 - 8 * p;
+      scale = 0.88 + 0.06 * p;
+      rotateDeg = 3.1 - 1.5 * p;
+      opacity = 0.78 + 0.16 * p;
       zIndex = 10;
+    } else if (depth === 3 && pullingLeft) {
+      // Softly materialize the next card behind slot 2 as the deck advances
+      tx = 52 - 8 * p;
+      ty = 20 - 4 * p;
+      scale = 0.84 + 0.04 * p;
+      rotateDeg = 3.5 - 0.4 * p;
+      opacity = 0.78 * p;
+      zIndex = 5;
     } else {
-      // Back of the circular pile (ready to tuck cleanly behind depth 2)
       tx = 52;
       ty = 20;
       scale = 0.84;
@@ -358,13 +436,7 @@ export function StackedCardDeck({
                 }`}
                 style={{
                   zIndex: slot.zIndex,
-                  opacity: slot.isFront
-                    ? 1
-                    : slot.depth === 1
-                    ? 0.88
-                    : slot.depth === 2
-                    ? 0.68
-                    : 0,
+                  opacity: slot.opacity,
                   transform: `translate3d(${slot.tx}px, ${slot.ty}px, 0) scale(${slot.scale}) rotate(${slot.rotateDeg}deg)`,
                   transition: dragging
                     ? "opacity 0.2s ease"

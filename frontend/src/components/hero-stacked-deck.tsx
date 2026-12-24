@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type {
   BusinessCardData,
   CardLink,
@@ -61,6 +61,17 @@ export function HeroStackedDeck({
 
   const [dragX, setDragX] = useState(0);
   const [dragging, setDragging] = useState(false);
+  const [exitingIdx, setExitingIdx] = useState<number | null>(null);
+  const exitTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (exitTimerRef.current !== null) {
+        window.clearTimeout(exitTimerRef.current);
+      }
+    };
+  }, []);
+
   // Keyed flip angle per cardType+index so switching card/type naturally resets to Front (0deg)
   const [flipState, setFlipState] = useState<{ key: string; deg: number }>({
     key: `${cardType}:${safeIndex}`,
@@ -82,8 +93,24 @@ export function HeroStackedDeck({
   });
   const lastWheelRef = useRef<number>(0);
 
-  const goNext = () => onIndexChange((safeIndex + 1) % totalItems);
-  const goPrev = () => onIndexChange((safeIndex - 1 + totalItems) % totalItems);
+  const goNext = () => {
+    if (exitTimerRef.current !== null) {
+      window.clearTimeout(exitTimerRef.current);
+    }
+    setExitingIdx(safeIndex);
+    onIndexChange((safeIndex + 1) % totalItems);
+    exitTimerRef.current = window.setTimeout(() => {
+      setExitingIdx(null);
+    }, 260);
+  };
+
+  const goPrev = () => {
+    if (exitTimerRef.current !== null) {
+      window.clearTimeout(exitTimerRef.current);
+      setExitingIdx(null);
+    }
+    onIndexChange((safeIndex - 1 + totalItems) % totalItems);
+  };
 
   const triggerFlip = (dir: 1 | -1 = 1) => {
     setFlipState({
@@ -127,9 +154,9 @@ export function HeroStackedDeck({
     const dy = e.clientY - dragRef.current.startY;
 
     if (dragRef.current.axis === "undecided") {
-      if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
-      // Ignore vertical scroll intent and left-to-right swipes (one-way right-to-left only)
-      if (Math.abs(dy) > Math.abs(dx) || dx > 0) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      // Ignore vertical scroll intent only; allow fluid bidirectional horizontal swipe
+      if (Math.abs(dy) > Math.abs(dx)) {
         dragRef.current.axis = "vertical";
         dragRef.current.active = false;
         setDragging(false);
@@ -144,7 +171,7 @@ export function HeroStackedDeck({
       }
     }
 
-    setDragX(Math.min(0, dx));
+    setDragX(Math.max(-240, Math.min(240, dx)));
   };
 
   const finishGesture = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -174,9 +201,12 @@ export function HeroStackedDeck({
     }
 
     const isSwipeLeft = dx < -48 || (vx < -0.35 && dx < -20);
+    const isSwipeRight = dx > 48 || (vx > 0.35 && dx > 20);
 
     if (isSwipeLeft) {
       goNext();
+    } else if (isSwipeRight) {
+      goPrev();
     }
   };
 
@@ -292,7 +322,12 @@ export function HeroStackedDeck({
             const theme = resolveTheme(preset);
             const t = theme.tokens;
 
-            const dragProgress = Math.max(0, Math.min(1, Math.abs(dragX) / 180));
+            const isIncomingPrev = depth === totalItems - 1;
+            const isExiting = exitingIdx === idx && !isFront;
+            const p = Math.max(0, Math.min(1, Math.abs(dragX) / 180));
+            const pullingLeft = dragX < 0;
+            const pullingRight = dragX > 0;
+
             let tx = 0;
             let ty = 0;
             let scale = 1;
@@ -300,27 +335,78 @@ export function HeroStackedDeck({
             let opacity = 1;
             let zIndex = 30;
 
-            if (isFront) {
+            if (isExiting) {
+              tx = -240;
+              ty = 10;
+              scale = 0.96;
+              rotateDeg = -8;
+              opacity = 0;
+              zIndex = 40;
+            } else if (pullingRight && isIncomingPrev) {
+              tx = -200 * (1 - p);
+              ty = 8 * (1 - p);
+              scale = 0.96 + 0.04 * p;
+              rotateDeg = -6 * (1 - p);
+              opacity = Math.min(1, 0.25 + p * 0.95);
+              zIndex = 40;
+            } else if (pullingRight) {
+              if (isFront) {
+                tx = 24 * p;
+                ty = 8 * p;
+                scale = 1 - 0.06 * p;
+                rotateDeg = 1.6 * p;
+                opacity = 1 - 0.06 * p;
+                zIndex = 30;
+              } else if (depth === 1) {
+                tx = 24 + 20 * p;
+                ty = 8 + 8 * p;
+                scale = 0.94 - 0.06 * p;
+                rotateDeg = 1.6 + 1.5 * p;
+                opacity = 0.94 - 0.16 * p;
+                zIndex = 20;
+              } else if (depth === 2) {
+                tx = 44 + 14 * p;
+                ty = 16 + 6 * p;
+                scale = 0.88 - 0.05 * p;
+                rotateDeg = 3.1 + 0.8 * p;
+                opacity = 0.78 * (1 - p);
+                zIndex = 10;
+              } else {
+                tx = 52;
+                ty = 20;
+                scale = 0.84;
+                rotateDeg = 3.5;
+                opacity = 0;
+                zIndex = 1;
+              }
+            } else if (isFront) {
               tx = dragX;
               ty = Math.abs(dragX) * 0.03;
-              scale = 1;
-              rotateDeg = dragX * 0.03;
-              opacity = 1;
-              zIndex = 30;
+              scale = 1 - p * 0.02;
+              rotateDeg = dragX * 0.035;
+              opacity = pullingLeft ? 1 - p * 0.22 : 1;
+              zIndex = 35;
             } else if (depth === 1) {
-              tx = 24 - dragProgress * 18;
-              ty = 8 - dragProgress * 6;
-              scale = 0.94 + dragProgress * 0.04;
-              rotateDeg = 1.6 - dragProgress * 1.2;
-              opacity = 0.94;
+              tx = 24 * (1 - p);
+              ty = 8 * (1 - p);
+              scale = 0.94 + 0.06 * p;
+              rotateDeg = 1.6 * (1 - p);
+              opacity = 0.94 + 0.06 * p;
               zIndex = 20;
             } else if (depth === 2) {
-              tx = 44 - dragProgress * 16;
-              ty = 16 - dragProgress * 6;
-              scale = 0.88 + dragProgress * 0.04;
-              rotateDeg = 3.1 - dragProgress * 1.1;
-              opacity = 0.78;
+              tx = 44 - 20 * p;
+              ty = 16 - 8 * p;
+              scale = 0.88 + 0.06 * p;
+              rotateDeg = 3.1 - 1.5 * p;
+              opacity = 0.78 + 0.16 * p;
               zIndex = 10;
+            } else if (depth === 3 && pullingLeft) {
+              tx = 52 - 8 * p;
+              ty = 20 - 4 * p;
+              scale = 0.84 + 0.04 * p;
+              rotateDeg = 3.5 - 0.4 * p;
+              opacity = 0.78 * p;
+              zIndex = 5;
             } else {
               tx = 52;
               ty = 20;
